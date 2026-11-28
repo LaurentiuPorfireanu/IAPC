@@ -2,6 +2,7 @@ package com.example.rag.ingest_dynamic.controller;
 
 import com.example.rag.ingest_dynamic.dto.BatchIngestResult;
 import com.example.rag.ingest_dynamic.dto.BatchIngestResult.SourceOutcome;
+import com.example.rag.ingest_dynamic.service.AsyncDocumentUploadService;
 import com.example.rag.ingest_dynamic.service.InternetIngestionService;
 import com.example.rag.ingest_dynamic.service.VersionedSearchService;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,11 +29,15 @@ class DynamicIngestControllerTest {
     private InternetIngestionService internetIngestionService;
     @Mock
     private VersionedSearchService versionedSearchService;
+    @Mock
+    private AsyncDocumentUploadService asyncDocumentUploadService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new DynamicIngestController(internetIngestionService, versionedSearchService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                new DynamicIngestController(internetIngestionService, versionedSearchService, asyncDocumentUploadService)
+        ).build();
     }
 
     @Test
@@ -50,7 +55,7 @@ class DynamicIngestControllerTest {
                       "url": "https://example.org/guide",
                       "type": "WEB_PAGE",
                       "docId": "sample-guide",
-                      "orgUnit": "clinical-ops"
+                      "orgUnit": "unit-a"
                     }
                   ]
                 }

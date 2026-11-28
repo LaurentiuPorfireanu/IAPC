@@ -1,5 +1,6 @@
 package com.example.rag.ingest_dynamic.service;
 
+import com.example.rag.ingest_dynamic.config.SecurityProperties;
 import com.example.rag.ingest_dynamic.dto.BatchIngestResult;
 import com.example.rag.ingest_dynamic.dto.InternetIngestRequest;
 import com.example.rag.ingest_dynamic.dto.InternetIngestRequest.SourceItem;
@@ -114,7 +115,24 @@ class DocumentVersioningTest {
                 .withKeepSeparator(true)
                 .build();
 
-        ingestionService = new InternetIngestionService(vectorStore, splitter, versionRepository, 5000, "nav,footer");
+        SecurityProperties testSecurityProps = new SecurityProperties(
+                false,
+                false,
+                List.of("localhost"),
+                5000,
+                5000,
+                10 * 1024 * 1024L,
+                3,
+                List.of("text/html", "text/plain", "text/markdown", "application/pdf")
+        );
+        SafeHttpFetcher safeHttpFetcher = new SafeHttpFetcher(
+                testSecurityProps, new UrlSecurityValidator(testSecurityProps)
+        );
+        ContentSanitizer contentSanitizer = new ContentSanitizer();
+
+        ingestionService = new InternetIngestionService(
+                vectorStore, splitter, versionRepository, safeHttpFetcher, contentSanitizer, "nav,footer"
+        );
         searchService = new VersionedSearchService(vectorStore);
 
         mockServer = HttpServer.create(new InetSocketAddress(0), 0);

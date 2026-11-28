@@ -1,11 +1,17 @@
 package com.example.rag.ingest_dynamic.service;
 
+import com.example.rag.ingest_dynamic.config.SecurityProperties;
 import com.example.rag.ingest_dynamic.dto.BatchIngestResult;
 import com.example.rag.ingest_dynamic.dto.InternetIngestRequest;
 import com.example.rag.ingest_dynamic.dto.InternetIngestRequest.SourceItem;
 import com.example.rag.ingest_dynamic.dto.InternetIngestRequest.SourceType;
 import com.example.rag.ingest_dynamic.repository.VectorVersionRepository;
 import com.sun.net.httpserver.HttpServer;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,14 +22,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+
 import java.io.ByteArrayOutputStream;
-
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -41,21 +41,41 @@ class InternetIngestionServiceTest {
     private VectorStore vectorStore;
     @Mock
     private VectorVersionRepository versionRepository;
+
+    private TokenTextSplitter splitter;
     private InternetIngestionService service;
     private HttpServer mockServer;
     private String baseUrl;
 
     @BeforeEach
     void setUp() throws IOException {
-        TokenTextSplitter splitter = TokenTextSplitter.builder()
+        splitter = TokenTextSplitter.builder()
                 .withChunkSize(800)
                 .withMinChunkSizeChars(350)
                 .withMinChunkLengthToEmbed(5)
                 .withMaxNumChunks(10000)
                 .withKeepSeparator(true)
                 .build();
+
+        SecurityProperties testSecurityProps = new SecurityProperties(
+                false,
+                false,
+                List.of("localhost"),
+                5000,
+                5000,
+                10 * 1024 * 1024L,
+                3,
+                List.of("text/html", "text/plain", "text/markdown", "application/pdf")
+        );
+        SafeHttpFetcher safeHttpFetcher = new SafeHttpFetcher(
+                testSecurityProps, new UrlSecurityValidator(testSecurityProps)
+        );
+        ContentSanitizer contentSanitizer = new ContentSanitizer();
         String selectors = "nav, footer, header, aside, script, style, .cookie-banner";
-        service = new InternetIngestionService(vectorStore, splitter, versionRepository, 5000, selectors);
+
+        service = new InternetIngestionService(
+                vectorStore, splitter, versionRepository, safeHttpFetcher, contentSanitizer, selectors
+        );
 
         mockServer = HttpServer.create(new InetSocketAddress(0), 0);
         mockServer.createContext("/page", exchange -> {
@@ -65,7 +85,7 @@ class InternetIngestionServiceTest {
                       <body>
                         <nav>Home | About | Contact</nav>
                         <div class="cookie-banner">Accept all cookies</div>
-                        <main><p>Core clinical documentation content for vector storage.</p></main>
+                        <main><p>Core technical documentation content for vector storage.</p></main>
                         <footer>Copyright 2026</footer>
                       </body>
                     </html>
@@ -102,7 +122,7 @@ class InternetIngestionServiceTest {
                     cs.beginText();
                     cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
                     cs.newLineAtOffset(50, 700);
-                    cs.showText("Remote PDF clinical guideline content for automated testing.");
+                    cs.showText("Remote PDF technical specification content for automated testing.");
                     cs.endText();
                 }
                 pdf.save(baos);
@@ -148,7 +168,7 @@ class InternetIngestionServiceTest {
 
         Document firstChunk = storedDocs.get(0);
         String text = firstChunk.getText();
-        assertTrue(text.contains("Core clinical documentation content"));
+        assertTrue(text.contains("Core technical documentation content"));
         assertFalse(text.contains("Accept all cookies"));
         assertFalse(text.contains("Copyright 2026"));
         assertFalse(text.contains("Home | About"));
@@ -193,11 +213,45 @@ class InternetIngestionServiceTest {
         Document chunk = captor.getValue().get(0);
         String normalizedText = chunk.getText().replaceAll("\\s+", " ").trim();
         assertTrue(
-                normalizedText.contains("Remote PDF clinical guideline content"),
+                normalizedText.contains("Remote PDF technical specification content"),
                 "Unexpected extracted PDF text: " + normalizedText
         );
         assertEquals("doc-pdf-1", chunk.getMetadata().get("doc_id"));
         assertEquals(pdfUrl, chunk.getMetadata().get("source_url"));
         assertNotNull(chunk.getMetadata().get("fetch_date"));
+    }
+
+    @Test
+    void ingestBatch_StrictSecurity_BlocksCloudMetadataSsrfAttempt() {
+        SecurityProperties strictProps = new SecurityProperties(
+                true,
+                true,
+                List.of("docs.spring.io"),
+                5000,
+                5000,
+                1024 * 1024L,
+                3,
+                List.of("text/html", "application/pdf")
+        );
+        InternetIngestionService strictService = new InternetIngestionService(
+                vectorStore,
+                splitter,
+                versionRepository,
+                new SafeHttpFetcher(strictProps, new UrlSecurityValidator(strictProps)),
+                new ContentSanitizer(),
+                "nav, footer"
+        );
+
+        SourceItem ssrfItem = new SourceItem(
+                "http://169.254.169.254/latest/meta-data/",
+                SourceType.WEB_PAGE,
+                "ssrf-doc"
+        );
+        BatchIngestResult result = strictService.ingestBatch(new InternetIngestRequest(List.of(ssrfItem)));
+
+        assertEquals(0, result.succeeded());
+        assertEquals(1, result.failed());
+        assertFalse(result.outcomes().get(0).success());
+        verify(vectorStore, never()).add(anyList());
     }
 }
