@@ -1,10 +1,14 @@
 package com.example.rag.retrieval_post.service;
 
 import com.example.rag.retrieval_post.config.RerankProperties;
+import com.example.rag.retrieval_post.config.StitchingProperties;
 import com.example.rag.retrieval_post.dto.DirectRerankRequest;
+import com.example.rag.retrieval_post.dto.DirectStitchRequest;
 import com.example.rag.retrieval_post.dto.RerankCandidateDto;
 import com.example.rag.retrieval_post.dto.RerankRequest;
 import com.example.rag.retrieval_post.dto.RerankResponse;
+import com.example.rag.retrieval_post.dto.StitchResponse;
+import com.example.rag.retrieval_post.dto.StitchRetrieveRequest;
 import com.example.rag.retrieval_post.repository.VectorRetrievalRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,16 +25,22 @@ public class PostRetrievalService {
 
     private final VectorRetrievalRepository vectorRetrievalRepository;
     private final RerankerService rerankerService;
+    private final NeighborStitchingService neighborStitchingService;
     private final RerankProperties properties;
+    private final StitchingProperties stitchingProperties;
 
     public PostRetrievalService(
             VectorRetrievalRepository vectorRetrievalRepository,
             RerankerService rerankerService,
-            RerankProperties properties
+            NeighborStitchingService neighborStitchingService,
+            RerankProperties properties,
+            StitchingProperties stitchingProperties
     ) {
         this.vectorRetrievalRepository = vectorRetrievalRepository;
         this.rerankerService = rerankerService;
+        this.neighborStitchingService = neighborStitchingService;
         this.properties = properties;
+        this.stitchingProperties = stitchingProperties;
     }
 
     public RerankResponse retrieveAndRerank(RerankRequest request) {
@@ -94,6 +104,79 @@ public class PostRetrievalService {
         );
     }
 
+    public StitchResponse retrieveRerankAndStitch(StitchRetrieveRequest request) {
+        if (request == null) {
+            throw new InvalidRerankRequestException("Request body is required");
+        }
+        int windowBefore = resolveWindow(request.windowBefore(), stitchingProperties.getDefaultWindowBefore(), "windowBefore");
+        int windowAfter = resolveWindow(request.windowAfter(), stitchingProperties.getDefaultWindowAfter(), "windowAfter");
+        int tokenBudget = resolveTokenBudget(request.tokenBudget());
+
+        RerankResponse rerankResponse = retrieveAndRerank(new RerankRequest(
+                request.query(),
+                request.topN(),
+                request.topK(),
+                request.enableRerank()
+        ));
+
+        NeighborStitchingService.StitchOutcome stitchOutcome = neighborStitchingService.stitchWithRepository(
+                rerankResponse.results(),
+                windowBefore,
+                windowAfter,
+                tokenBudget
+        );
+
+        return new StitchResponse(
+                rerankResponse.query(),
+                rerankResponse.returnedCount(),
+                stitchOutcome.blocks().size(),
+                stitchOutcome.tokenBudget(),
+                stitchOutcome.totalEstimatedTokens(),
+                stitchOutcome.budgetExhausted(),
+                stitchOutcome.totalOverlapCharsRemoved(),
+                rerankResponse.modelVersion(),
+                rerankResponse.rerankLatencyMs(),
+                rerankResponse.fallbackUsed(),
+                stitchOutcome.neighborFallbackUsed(),
+                stitchOutcome.blocks()
+        );
+    }
+
+    public StitchResponse stitchChunks(DirectStitchRequest request) {
+        if (request == null) {
+            throw new InvalidRerankRequestException("Request body is required");
+        }
+        if (request.hits() == null || request.hits().isEmpty()) {
+            throw new InvalidRerankRequestException("At least one hit chunk must be provided for stitching");
+        }
+
+        int windowBefore = resolveWindow(request.windowBefore(), stitchingProperties.getDefaultWindowBefore(), "windowBefore");
+        int windowAfter = resolveWindow(request.windowAfter(), stitchingProperties.getDefaultWindowAfter(), "windowAfter");
+        int tokenBudget = resolveTokenBudget(request.tokenBudget());
+
+        NeighborStitchingService.StitchOutcome stitchOutcome =
+                (request.neighborPool() != null && !request.neighborPool().isEmpty())
+                        ? neighborStitchingService.stitchWithPool(
+                                request.hits(), request.neighborPool(), windowBefore, windowAfter, tokenBudget)
+                        : neighborStitchingService.stitchWithRepository(
+                                request.hits(), windowBefore, windowAfter, tokenBudget);
+
+        return new StitchResponse(
+                null,
+                request.hits().size(),
+                stitchOutcome.blocks().size(),
+                stitchOutcome.tokenBudget(),
+                stitchOutcome.totalEstimatedTokens(),
+                stitchOutcome.budgetExhausted(),
+                stitchOutcome.totalOverlapCharsRemoved(),
+                null,
+                0L,
+                false,
+                stitchOutcome.neighborFallbackUsed(),
+                stitchOutcome.blocks()
+        );
+    }
+
     private String validateQuery(String query) {
         if (query == null || query.isBlank()) {
             throw new InvalidRerankRequestException("Query must not be blank");
@@ -118,6 +201,26 @@ public class PostRetrievalService {
                     "topK must be between 1 and " + upperBound);
         }
         return topK;
+    }
+
+    private int resolveWindow(Integer requested, int defaultValue, String fieldName) {
+        int value = requested == null ? defaultValue : requested;
+        int maxWindow = Math.max(0, stitchingProperties.getMaxWindowSize());
+        if (value < 0 || value > maxWindow) {
+            throw new InvalidRerankRequestException(
+                    fieldName + " must be between 0 and " + maxWindow);
+        }
+        return value;
+    }
+
+    private int resolveTokenBudget(Integer requested) {
+        int budget = requested == null ? stitchingProperties.getDefaultTokenBudget() : requested;
+        int maxBudget = Math.max(1, stitchingProperties.getMaxTokenBudget());
+        if (budget < 1 || budget > maxBudget) {
+            throw new InvalidRerankRequestException(
+                    "tokenBudget must be between 1 and " + maxBudget);
+        }
+        return budget;
     }
 
     private RerankCandidateDto toCandidate(Document doc) {

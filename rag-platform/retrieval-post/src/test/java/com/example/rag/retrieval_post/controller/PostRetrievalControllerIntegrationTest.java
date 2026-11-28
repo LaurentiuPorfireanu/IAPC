@@ -17,6 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -173,6 +175,124 @@ class PostRetrievalControllerIntegrationTest {
                                   "query": "find target",
                                   "topK": 1,
                                   "candidates": []
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void postStitchChunks_DeduplicatesOverlapAndRespectsDocumentBoundaries() throws Exception {
+        mockMvc.perform(post("/api/v1/retrieve/post/stitch/chunks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "windowBefore": 1,
+                                  "windowAfter": 1,
+                                  "tokenBudget": 500,
+                                  "hits": [
+                                    {
+                                      "id": "c-1",
+                                      "content": "shared overlap phrase continues in chunk one and ends with bridge text.",
+                                      "metadata": {"doc_id": "doc-1", "version": "1.0", "source": "manual.pdf", "chunk_index": 1},
+                                      "vectorScore": 0.85,
+                                      "rerankScore": 0.95,
+                                      "originalRank": 2,
+                                      "finalRank": 1
+                                    }
+                                  ],
+                                  "neighborPool": [
+                                    {
+                                      "id": "c-0",
+                                      "docId": "doc-1",
+                                      "version": "1.0",
+                                      "chunkIndex": 0,
+                                      "content": "Opening sentence with shared overlap phrase",
+                                      "metadata": {"doc_id": "doc-1", "version": "1.0", "chunk_index": 0}
+                                    },
+                                    {
+                                      "id": "c-2",
+                                      "docId": "doc-1",
+                                      "version": "1.0",
+                                      "chunkIndex": 2,
+                                      "content": "ends with bridge text. Final closing line.",
+                                      "metadata": {"doc_id": "doc-1", "version": "1.0", "chunk_index": 2}
+                                    },
+                                    {
+                                      "id": "foreign-0",
+                                      "docId": "doc-OTHER",
+                                      "version": "1.0",
+                                      "chunkIndex": 0,
+                                      "content": "SHOULD_NEVER_LEAK",
+                                      "metadata": {"doc_id": "doc-OTHER", "version": "1.0", "chunk_index": 0}
+                                    }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stitchedBlockCount").value(1))
+                .andExpect(jsonPath("$.blocks[0].docId").value("doc-1"))
+                .andExpect(jsonPath("$.blocks[0].startChunkIndex").value(0))
+                .andExpect(jsonPath("$.blocks[0].endChunkIndex").value(2))
+                .andExpect(jsonPath("$.blocks[0].content").value(
+                        "Opening sentence with shared overlap phrase continues in chunk one and ends with bridge text. Final closing line."))
+                .andExpect(jsonPath("$.blocks[0].content", not(containsString("SHOULD_NEVER_LEAK"))))
+                .andExpect(jsonPath("$.totalOverlapCharsRemoved").value(43));
+    }
+
+    @Test
+    void postAndGetStitch_EndToEndAndValidation() throws Exception {
+        Document doc = Document.builder()
+                .id("c-0")
+                .text("Single chunk passage.")
+                .metadata(Map.of("doc_id", "doc-single", "version", "1.0", "source", "guide.pdf", "chunk_index", 0))
+                .score(0.88)
+                .build();
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(doc));
+        when(rerankerClient.modelVersion()).thenReturn("gemma3:1b@sha256:97558784bdc9");
+        when(rerankerClient.scoreRelevance(anyString(), anyString())).thenReturn(0.9);
+
+        mockMvc.perform(post("/api/v1/retrieve/post/stitch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "query": "test end to end stitch",
+                                  "topN": 10,
+                                  "topK": 1,
+                                  "windowBefore": 1,
+                                  "windowAfter": 1,
+                                  "tokenBudget": 500
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stitchedBlockCount").value(1))
+                .andExpect(jsonPath("$.blocks[0].docId").value("doc-single"))
+                .andExpect(jsonPath("$.blocks[0].content").value("Single chunk passage."));
+
+        mockMvc.perform(get("/api/v1/retrieve/post/stitch")
+                        .param("query", "test get stitch")
+                        .param("tokenBudget", "500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stitchedBlockCount").value(1));
+
+        // Failure path: invalid token budget & empty hits
+        mockMvc.perform(post("/api/v1/retrieve/post/stitch/chunks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "hits": [],
+                                  "tokenBudget": 500
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+
+        mockMvc.perform(post("/api/v1/retrieve/post/stitch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "query": "valid",
+                                  "tokenBudget": 0
                                 }
                                 """))
                 .andExpect(status().isBadRequest())

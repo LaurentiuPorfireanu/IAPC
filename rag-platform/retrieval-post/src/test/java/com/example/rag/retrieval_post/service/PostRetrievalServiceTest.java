@@ -1,11 +1,17 @@
 package com.example.rag.retrieval_post.service;
 
 import com.example.rag.retrieval_post.config.RerankProperties;
+import com.example.rag.retrieval_post.config.StitchingProperties;
 import com.example.rag.retrieval_post.dto.DirectRerankRequest;
+import com.example.rag.retrieval_post.dto.DirectStitchRequest;
+import com.example.rag.retrieval_post.dto.NeighborChunkDto;
 import com.example.rag.retrieval_post.dto.RankedChunkDto;
 import com.example.rag.retrieval_post.dto.RerankCandidateDto;
 import com.example.rag.retrieval_post.dto.RerankRequest;
 import com.example.rag.retrieval_post.dto.RerankResponse;
+import com.example.rag.retrieval_post.dto.StitchResponse;
+import com.example.rag.retrieval_post.dto.StitchRetrieveRequest;
+import com.example.rag.retrieval_post.dto.StitchedBlockDto;
 import com.example.rag.retrieval_post.repository.VectorRetrievalRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +42,11 @@ class PostRetrievalServiceTest {
     @Mock
     private RerankerService rerankerService;
 
+    @Mock
+    private NeighborStitchingService neighborStitchingService;
+
     private RerankProperties properties;
+    private StitchingProperties stitchingProperties;
     private PostRetrievalService postRetrievalService;
 
     @BeforeEach
@@ -45,7 +55,21 @@ class PostRetrievalServiceTest {
         properties.setDefaultTopN(20);
         properties.setDefaultTopK(5);
         properties.setMaxTopN(50);
-        postRetrievalService = new PostRetrievalService(vectorRetrievalRepository, rerankerService, properties);
+
+        stitchingProperties = new StitchingProperties();
+        stitchingProperties.setDefaultWindowBefore(1);
+        stitchingProperties.setDefaultWindowAfter(1);
+        stitchingProperties.setMaxWindowSize(5);
+        stitchingProperties.setDefaultTokenBudget(2000);
+        stitchingProperties.setMaxTokenBudget(16000);
+
+        postRetrievalService = new PostRetrievalService(
+                vectorRetrievalRepository,
+                rerankerService,
+                neighborStitchingService,
+                properties,
+                stitchingProperties
+        );
     }
 
     @Test
@@ -108,5 +132,66 @@ class PostRetrievalServiceTest {
         assertEquals(2, response.retrievedCount());
         assertEquals(1, response.returnedCount());
         assertEquals("c2", response.results().getFirst().id());
+    }
+
+    @Test
+    void retrieveRerankAndStitch_OrchestratesAllStages() {
+        Document doc = Document.builder()
+                .id("c1")
+                .text("Center chunk")
+                .metadata(Map.of("doc_id", "d1", "chunk_index", 1))
+                .score(0.85)
+                .build();
+        RankedChunkDto ranked = new RankedChunkDto("c1", "Center chunk", Map.of("doc_id", "d1", "chunk_index", 1), 0.85, 0.95, 1, 1);
+        StitchedBlockDto block = new StitchedBlockDto(
+                "d1", "1.0", "doc.pdf", 0, 2, List.of(0, 1, 2),
+                "Prev Center Next", Map.of("doc_id", "d1"), 0.95, 0.85, 4, 15, false);
+
+        when(vectorRetrievalRepository.findTopCandidates("my query", 20)).thenReturn(List.of(doc));
+        when(rerankerService.rerank(eq("my query"), anyList(), eq(5), eq(true)))
+                .thenReturn(new RerankerService.RerankOutcome(List.of(ranked), "gemma3:1b@sha256:97558784bdc9", 50L, false, null));
+        when(neighborStitchingService.stitchWithRepository(List.of(ranked), 1, 1, 2000))
+                .thenReturn(new NeighborStitchingService.StitchOutcome(List.of(block), 2000, 4, false, 15, false));
+
+        StitchResponse response = postRetrievalService.retrieveRerankAndStitch(
+                new StitchRetrieveRequest("my query", null, null, null, null, null, null));
+
+        assertEquals("my query", response.query());
+        assertEquals(1, response.stitchedBlockCount());
+        assertEquals(15, response.totalOverlapCharsRemoved());
+        assertEquals(4, response.totalEstimatedTokens());
+    }
+
+    @Test
+    void stitchRequests_RejectInvalidWindowOrTokenBudgetOrEmptyHits() {
+        assertThrows(InvalidRerankRequestException.class,
+                () -> postRetrievalService.retrieveRerankAndStitch(
+                        new StitchRetrieveRequest("valid", 20, 5, true, -1, 1, 500)));
+        assertThrows(InvalidRerankRequestException.class,
+                () -> postRetrievalService.retrieveRerankAndStitch(
+                        new StitchRetrieveRequest("valid", 20, 5, true, 1, 10, 500)));
+        assertThrows(InvalidRerankRequestException.class,
+                () -> postRetrievalService.retrieveRerankAndStitch(
+                        new StitchRetrieveRequest("valid", 20, 5, true, 1, 1, 0)));
+        assertThrows(InvalidRerankRequestException.class,
+                () -> postRetrievalService.stitchChunks(
+                        new DirectStitchRequest(List.of(), List.of(), 1, 1, 500)));
+    }
+
+    @Test
+    void stitchChunks_WithNeighborPoolDelegatesToPoolStitcher() {
+        RankedChunkDto hit = new RankedChunkDto("c1", "Center", Map.of("doc_id", "d1", "chunk_index", 1), 0.8, 0.9, 1, 1);
+        NeighborChunkDto prev = new NeighborChunkDto("c0", "d1", "1.0", 0, "Prev", Map.of());
+        StitchedBlockDto block = new StitchedBlockDto(
+                "d1", "1.0", null, 0, 1, List.of(0, 1), "Prev Center", Map.of(), 0.9, 0.8, 3, 0, false);
+
+        when(neighborStitchingService.stitchWithPool(List.of(hit), List.of(prev), 1, 1, 1000))
+                .thenReturn(new NeighborStitchingService.StitchOutcome(List.of(block), 1000, 3, false, 0, false));
+
+        StitchResponse response = postRetrievalService.stitchChunks(
+                new DirectStitchRequest(List.of(hit), List.of(prev), 1, 1, 1000));
+
+        assertEquals(1, response.stitchedBlockCount());
+        verify(neighborStitchingService).stitchWithPool(List.of(hit), List.of(prev), 1, 1, 1000);
     }
 }

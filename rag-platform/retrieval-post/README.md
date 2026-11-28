@@ -4,6 +4,10 @@
 
 Retrieves a wider `topN` candidate set (default `20`) from `pgvector` and reranks down to `topK` (default `5`) using a pinned local Ollama model (`gemma3:1b`) via Spring AI's OpenAI-compatible endpoint. If the reranker times out or encounters any error, the service logs the failure and falls back to the original vector-search order.
 
+## Task 2: Neighbor Stitching
+
+Expands reranked hits by fetching adjacent chunks (`chunk_index - windowBefore` .. `chunk_index + windowAfter`) strictly within the same document (`doc_id` and `version`), deduplicates overlapping boundary text (exact and whitespace-normalized), prevents duplicate coverage across nearby hits, and strictly enforces a configurable token budget (`totalEstimatedTokens <= tokenBudget`). If a neighbor lookup fails, the service logs a warning and gracefully falls back to the center chunk.
+
 ---
 
 ## Architecture (Layered)
@@ -11,10 +15,10 @@ Retrieves a wider `topN` candidate set (default `20`) from `pgvector` and rerank
 | Package | Responsibility |
 | --- | --- |
 | `controller/` | REST endpoints under `/api/v1/retrieve/post/**` and `GlobalExceptionHandler` (`400 Bad Request` / `500`). No business logic or DB access. |
-| `service/` | `PostRetrievalService` (validation + orchestration), `RerankerService` (scoring, deterministic sorting, latency tracking, timeout & fallback), `OllamaLlmRerankerClient` (Spring AI `ChatClient` integration), `RerankEvaluationService` (MRR & Recall@k metrics). |
-| `repository/` | `VectorRetrievalRepository` wrapping Spring AI `VectorStore` (`pgvector`, `initialize-schema=false`). |
-| `dto/` | Immutable Java `record`s (`RerankRequest`, `DirectRerankRequest`, `RerankCandidateDto`, `RankedChunkDto`, `RerankResponse`, `ApiErrorResponse`). |
-| `config/` | `RerankProperties` (`@ConfigurationProperties("app.rerank")`) and `RetrievalPostConfig`. |
+| `service/` | `PostRetrievalService` (validation + orchestration), `RerankerService` (scoring, deterministic sorting, latency tracking, timeout & fallback), `OllamaLlmRerankerClient` (Spring AI `ChatClient` integration), `NeighborStitchingService` (adjacent chunk merging by `chunk_index`, overlap deduplication, document boundary guards, token budget enforcement), `RerankEvaluationService` (MRR & Recall@k metrics). |
+| `repository/` | `VectorRetrievalRepository` wrapping Spring AI `VectorStore` (`pgvector`, `initialize-schema=false`) and parameterized `JdbcTemplate` neighbor queries by `doc_id`, `version`, and `chunk_index`. |
+| `dto/` | Immutable Java `record`s (`RerankRequest`, `DirectRerankRequest`, `RerankCandidateDto`, `RankedChunkDto`, `RerankResponse`, `NeighborChunkDto`, `StitchedBlockDto`, `StitchRetrieveRequest`, `DirectStitchRequest`, `StitchResponse`, `ApiErrorResponse`). |
+| `config/` | `RerankProperties` (`app.rerank`), `StitchingProperties` (`app.stitching`), and `RetrievalPostConfig`. |
 
 All prompts and model settings are externalized in `src/main/resources/application.properties` — no domain-specific terminology is hardcoded in Java code or tests.
 
@@ -47,6 +51,13 @@ All prompts and model settings are externalized in `src/main/resources/applicati
 | `APP_RERANK_MODEL_DIGEST` | `97558784bdc9...` | Pinned Ollama digest reported in API responses & logs |
 | `APP_RERANK_TIMEOUT_MS` | `45000` | Reranking timeout before falling back to original vector order |
 | `APP_RERANK_SYSTEM_PROMPT` | _(see `application.properties`)_ | Externalized scoring prompt |
+| `APP_STITCHING_ENABLED` | `true` | Toggle neighbor stitching globally |
+| `APP_STITCHING_WINDOW_BEFORE` | `1` | Default number of preceding adjacent chunks to stitch |
+| `APP_STITCHING_WINDOW_AFTER` | `1` | Default number of following adjacent chunks to stitch |
+| `APP_STITCHING_TOKEN_BUDGET` | `2000` | Default total token budget across all stitched blocks |
+| `APP_STITCHING_MAX_BLOCK_TOKENS` | `800` | Maximum tokens permitted per individual stitched block |
+| `APP_STITCHING_MIN_OVERLAP_CHARS` | `12` | Minimum overlap length required for suffix-prefix deduplication |
+| `APP_STITCHING_CHARS_PER_TOKEN` | `4.0` | Character-to-token estimation ratio |
 
 ---
 
@@ -78,6 +89,53 @@ All prompts and model settings are externalized in `src/main/resources/applicati
       "content": "...",
       "metadata": {"doc_id": "doc-acl-01", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 4, "chunk_index": 3},
       "vectorScore": 0.78
+    }
+  ]
+}
+```
+
+### 3. End-to-End Retrieval + Rerank + Neighbor Stitching (Task 1 + Task 2)
+- `POST /api/v1/retrieve/post/stitch`
+- `GET /api/v1/retrieve/post/stitch?query=...&topN=20&topK=5&windowBefore=1&windowAfter=1&tokenBudget=2000`
+
+```json
+{
+  "query": "What are the absolute contraindications for TECAR therapy?",
+  "topN": 20,
+  "topK": 5,
+  "windowBefore": 1,
+  "windowAfter": 1,
+  "tokenBudget": 2000
+}
+```
+
+### 4. Direct Neighbor Stitching (Testing / Pipeline Chaining)
+- `POST /api/v1/retrieve/post/stitch/chunks`
+
+```json
+{
+  "windowBefore": 1,
+  "windowAfter": 1,
+  "tokenBudget": 500,
+  "hits": [
+    {
+      "id": "chunk-acl-1",
+      "content": "shared boundary text continues with Phase 1 knee extension goals.",
+      "metadata": {"doc_id": "doc-acl-01", "version": "2.1", "source": "acl-postop-protocol.pdf", "chunk_index": 1},
+      "vectorScore": 0.84,
+      "rerankScore": 0.95,
+      "originalRank": 3,
+      "finalRank": 1
+    }
+  ],
+  "neighborPool": [
+    {
+      "id": "chunk-acl-0",
+      "docId": "doc-acl-01",
+      "version": "2.1",
+      "chunkIndex": 0,
+      "content": "Post-operative ACL protocol begins with shared boundary text",
+      "metadata": {"doc_id": "doc-acl-01", "version": "2.1", "chunk_index": 0}
     }
   ]
 }

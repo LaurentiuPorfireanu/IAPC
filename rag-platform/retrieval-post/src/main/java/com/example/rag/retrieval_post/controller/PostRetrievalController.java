@@ -1,8 +1,11 @@
 package com.example.rag.retrieval_post.controller;
 
 import com.example.rag.retrieval_post.dto.DirectRerankRequest;
+import com.example.rag.retrieval_post.dto.DirectStitchRequest;
 import com.example.rag.retrieval_post.dto.RerankRequest;
 import com.example.rag.retrieval_post.dto.RerankResponse;
+import com.example.rag.retrieval_post.dto.StitchResponse;
+import com.example.rag.retrieval_post.dto.StitchRetrieveRequest;
 import com.example.rag.retrieval_post.service.PostRetrievalService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,5 +44,30 @@ public class PostRetrievalController {
     @PostMapping("/rerank/candidates")
     public ResponseEntity<RerankResponse> rerankCandidates(@RequestBody DirectRerankRequest request) {
         return ResponseEntity.ok(postRetrievalService.rerankCandidates(request));
+    }
+
+    @PostMapping("/stitch")
+    public ResponseEntity<StitchResponse> retrieveRerankAndStitch(@RequestBody StitchRetrieveRequest request) {
+        return ResponseEntity.ok(postRetrievalService.retrieveRerankAndStitch(request));
+    }
+
+    @GetMapping("/stitch")
+    public ResponseEntity<StitchResponse> retrieveRerankAndStitchGet(
+            @RequestParam("query") String query,
+            @RequestParam(value = "topN", required = false) Integer topN,
+            @RequestParam(value = "topK", required = false) Integer topK,
+            @RequestParam(value = "enableRerank", required = false) Boolean enableRerank,
+            @RequestParam(value = "windowBefore", required = false) Integer windowBefore,
+            @RequestParam(value = "windowAfter", required = false) Integer windowAfter,
+            @RequestParam(value = "tokenBudget", required = false) Integer tokenBudget
+    ) {
+        StitchRetrieveRequest request = new StitchRetrieveRequest(
+                query, topN, topK, enableRerank, windowBefore, windowAfter, tokenBudget);
+        return ResponseEntity.ok(postRetrievalService.retrieveRerankAndStitch(request));
+    }
+
+    @PostMapping("/stitch/chunks")
+    public ResponseEntity<StitchResponse> stitchChunks(@RequestBody DirectStitchRequest request) {
+        return ResponseEntity.ok(postRetrievalService.stitchChunks(request));
     }
 }
