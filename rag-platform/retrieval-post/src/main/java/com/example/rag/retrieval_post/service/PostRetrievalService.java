@@ -2,8 +2,11 @@ package com.example.rag.retrieval_post.service;
 
 import com.example.rag.retrieval_post.config.RerankProperties;
 import com.example.rag.retrieval_post.config.StitchingProperties;
+import com.example.rag.retrieval_post.dto.DirectGroundRequest;
 import com.example.rag.retrieval_post.dto.DirectRerankRequest;
 import com.example.rag.retrieval_post.dto.DirectStitchRequest;
+import com.example.rag.retrieval_post.dto.GroundedAnswerRequest;
+import com.example.rag.retrieval_post.dto.GroundedAnswerResponse;
 import com.example.rag.retrieval_post.dto.RerankCandidateDto;
 import com.example.rag.retrieval_post.dto.RerankRequest;
 import com.example.rag.retrieval_post.dto.RerankResponse;
@@ -26,6 +29,7 @@ public class PostRetrievalService {
     private final VectorRetrievalRepository vectorRetrievalRepository;
     private final RerankerService rerankerService;
     private final NeighborStitchingService neighborStitchingService;
+    private final GroundingService groundingService;
     private final RerankProperties properties;
     private final StitchingProperties stitchingProperties;
 
@@ -33,12 +37,14 @@ public class PostRetrievalService {
             VectorRetrievalRepository vectorRetrievalRepository,
             RerankerService rerankerService,
             NeighborStitchingService neighborStitchingService,
+            GroundingService groundingService,
             RerankProperties properties,
             StitchingProperties stitchingProperties
     ) {
         this.vectorRetrievalRepository = vectorRetrievalRepository;
         this.rerankerService = rerankerService;
         this.neighborStitchingService = neighborStitchingService;
+        this.groundingService = groundingService;
         this.properties = properties;
         this.stitchingProperties = stitchingProperties;
     }
@@ -177,11 +183,54 @@ public class PostRetrievalService {
         );
     }
 
+    public GroundedAnswerResponse answerGrounded(GroundedAnswerRequest request) {
+        if (request == null) {
+            throw new InvalidRerankRequestException("Request body is required");
+        }
+        validateSimilarityThreshold(request.similarityThreshold());
+
+        StitchResponse stitchResponse = retrieveRerankAndStitch(new StitchRetrieveRequest(
+                request.query(),
+                request.topN(),
+                request.topK(),
+                request.enableRerank(),
+                request.windowBefore(),
+                request.windowAfter(),
+                request.tokenBudget()
+        ));
+
+        return groundingService.generateGroundedAnswer(
+                stitchResponse.query(),
+                stitchResponse.blocks(),
+                request.similarityThreshold()
+        );
+    }
+
+    public GroundedAnswerResponse groundBlocks(DirectGroundRequest request) {
+        if (request == null) {
+            throw new InvalidRerankRequestException("Request body is required");
+        }
+        String query = validateQuery(request.query());
+        validateSimilarityThreshold(request.similarityThreshold());
+
+        return groundingService.generateGroundedAnswer(
+                query,
+                request.blocks(),
+                request.similarityThreshold()
+        );
+    }
+
     private String validateQuery(String query) {
         if (query == null || query.isBlank()) {
             throw new InvalidRerankRequestException("Query must not be blank");
         }
         return query.trim();
+    }
+
+    private void validateSimilarityThreshold(Double similarityThreshold) {
+        if (similarityThreshold != null && (similarityThreshold < 0.0 || similarityThreshold > 1.0)) {
+            throw new InvalidRerankRequestException("similarityThreshold must be between 0.0 and 1.0");
+        }
     }
 
     private int resolveTopN(Integer requestedTopN) {

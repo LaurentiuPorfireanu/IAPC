@@ -1,5 +1,6 @@
 package com.example.rag.retrieval_post.controller;
 
+import com.example.rag.retrieval_post.service.GroundedAnswerGenerator;
 import com.example.rag.retrieval_post.service.RerankerClient;
 import com.example.rag.retrieval_post.service.RerankerException;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,9 @@ class PostRetrievalControllerIntegrationTest {
 
     @MockitoBean
     private RerankerClient rerankerClient;
+
+    @MockitoBean
+    private GroundedAnswerGenerator groundedAnswerGenerator;
 
     @Test
     void postRerank_SuccessPath_ReturnsRerankedTopK() throws Exception {
@@ -275,7 +279,6 @@ class PostRetrievalControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stitchedBlockCount").value(1));
 
-        // Failure path: invalid token budget & empty hits
         mockMvc.perform(post("/api/v1/retrieve/post/stitch/chunks")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -293,6 +296,82 @@ class PostRetrievalControllerIntegrationTest {
                                 {
                                   "query": "valid",
                                   "tokenBudget": 0
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void postAnswerAndGround_SuccessRefusalAndValidation() throws Exception {
+        Document doc = Document.builder()
+                .id("c-0")
+                .text("Records must be archived for 10 years.")
+                .metadata(Map.of("doc_id", "doc-1", "version", "2025.1", "source", "regulations.pdf", "page", 12, "chunk_index", 0))
+                .score(0.89)
+                .build();
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(doc));
+        when(rerankerClient.modelVersion()).thenReturn("gemma3:1b@sha256:97558784bdc9");
+        when(rerankerClient.scoreRelevance(anyString(), anyString())).thenReturn(0.9);
+        when(groundedAnswerGenerator.modelName()).thenReturn("gemma3:1b");
+        when(groundedAnswerGenerator.generateAnswer(anyString(), anyString()))
+                .thenReturn("Records must be archived for 10 years [Source: regulations.pdf | Version: 2025.1 | Page: 12].");
+
+        mockMvc.perform(post("/api/v1/retrieve/post/answer")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "query": "How long must records be archived?",
+                                  "topN": 10,
+                                  "topK": 2
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refused").value(false))
+                .andExpect(jsonPath("$.citations[0].source").value("regulations.pdf"))
+                .andExpect(jsonPath("$.citations[0].version").value("2025.1"))
+                .andExpect(jsonPath("$.citations[0].page").value("12"))
+                .andExpect(jsonPath("$.formattedContextBlocks[0].header").value(
+                        "[Source: regulations.pdf | Version: 2025.1 | Page: 12]"));
+
+        // Below threshold -> "I don't know."
+        mockMvc.perform(post("/api/v1/retrieve/post/ground")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "query": "How do I bake bread?",
+                                  "similarityThreshold": 0.65,
+                                  "blocks": [
+                                    {
+                                      "docId": "doc-1",
+                                      "version": "1.0",
+                                      "source": "guide.pdf",
+                                      "startChunkIndex": 0,
+                                      "endChunkIndex": 0,
+                                      "stitchedChunkIndices": [0],
+                                      "content": "Unrelated passage.",
+                                      "metadata": {"page": 3},
+                                      "rerankScore": 0.1,
+                                      "vectorScore": 0.28,
+                                      "estimatedTokens": 5,
+                                      "overlapCharsRemoved": 0,
+                                      "truncatedByTokenBudget": false
+                                    }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.refused").value(true))
+                .andExpect(jsonPath("$.answer").value("I don't know."));
+
+        // Invalid threshold -> 400 Bad Request
+        mockMvc.perform(post("/api/v1/retrieve/post/ground")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "query": "valid",
+                                  "similarityThreshold": 1.8,
+                                  "blocks": []
                                 }
                                 """))
                 .andExpect(status().isBadRequest())

@@ -8,6 +8,10 @@ Retrieves a wider `topN` candidate set (default `20`) from `pgvector` and rerank
 
 Expands reranked hits by fetching adjacent chunks (`chunk_index - windowBefore` .. `chunk_index + windowAfter`) strictly within the same document (`doc_id` and `version`), deduplicates overlapping boundary text (exact and whitespace-normalized), prevents duplicate coverage across nearby hits, and strictly enforces a configurable token budget (`totalEstimatedTokens <= tokenBudget`). If a neighbor lookup fails, the service logs a warning and gracefully falls back to the center chunk.
 
+## Task 3: Citations & Grounded Prompting
+
+Formats every context block with a standardized citation header (`[Source: <source> | Version: <version> | Page: <page>]`), enforces an empirically justified similarity threshold (`0.65`) that returns `"I don't know."` without invoking the generator on out-of-scope queries, and injects a configurable grounded prompt (`app.rag.system-prompt`) instructing `gemma3:1b` to answer strictly from the provided context and cite sources.
+
 ---
 
 ## Architecture (Layered)
@@ -15,10 +19,10 @@ Expands reranked hits by fetching adjacent chunks (`chunk_index - windowBefore` 
 | Package | Responsibility |
 | --- | --- |
 | `controller/` | REST endpoints under `/api/v1/retrieve/post/**` and `GlobalExceptionHandler` (`400 Bad Request` / `500`). No business logic or DB access. |
-| `service/` | `PostRetrievalService` (validation + orchestration), `RerankerService` (scoring, deterministic sorting, latency tracking, timeout & fallback), `OllamaLlmRerankerClient` (Spring AI `ChatClient` integration), `NeighborStitchingService` (adjacent chunk merging by `chunk_index`, overlap deduplication, document boundary guards, token budget enforcement), `RerankEvaluationService` (MRR & Recall@k metrics). |
+| `service/` | `PostRetrievalService` (validation + orchestration), `RerankerService` (scoring, deterministic sorting, latency tracking, timeout & fallback), `OllamaLlmRerankerClient` (Spring AI `ChatClient` integration), `NeighborStitchingService` (adjacent chunk merging by `chunk_index`, overlap deduplication, document boundary guards, token budget enforcement), `GroundingService` & `OllamaGroundedAnswerGenerator` (citation headers, similarity-threshold `"I don't know."` refusal, grounded LLM generation), `RerankEvaluationService` (MRR & Recall@k metrics). |
 | `repository/` | `VectorRetrievalRepository` wrapping Spring AI `VectorStore` (`pgvector`, `initialize-schema=false`) and parameterized `JdbcTemplate` neighbor queries by `doc_id`, `version`, and `chunk_index`. |
-| `dto/` | Immutable Java `record`s (`RerankRequest`, `DirectRerankRequest`, `RerankCandidateDto`, `RankedChunkDto`, `RerankResponse`, `NeighborChunkDto`, `StitchedBlockDto`, `StitchRetrieveRequest`, `DirectStitchRequest`, `StitchResponse`, `ApiErrorResponse`). |
-| `config/` | `RerankProperties` (`app.rerank`), `StitchingProperties` (`app.stitching`), and `RetrievalPostConfig`. |
+| `dto/` | Immutable Java `record`s (`Rerank*`, `Stitch*`, `NeighborChunkDto`, `StitchedBlockDto`, `CitationDto`, `FormattedContextBlockDto`, `GroundedAnswerRequest`, `DirectGroundRequest`, `GroundedAnswerResponse`, `ApiErrorResponse`). |
+| `config/` | `RerankProperties` (`app.rerank`), `StitchingProperties` (`app.stitching`), `GroundingProperties` (`app.rag`), and `RetrievalPostConfig`. |
 
 All prompts and model settings are externalized in `src/main/resources/application.properties` — no domain-specific terminology is hardcoded in Java code or tests.
 
@@ -58,6 +62,11 @@ All prompts and model settings are externalized in `src/main/resources/applicati
 | `APP_STITCHING_MAX_BLOCK_TOKENS` | `800` | Maximum tokens permitted per individual stitched block |
 | `APP_STITCHING_MIN_OVERLAP_CHARS` | `12` | Minimum overlap length required for suffix-prefix deduplication |
 | `APP_STITCHING_CHARS_PER_TOKEN` | `4.0` | Character-to-token estimation ratio |
+| `APP_RAG_SYSTEM_PROMPT` | _(see `application.properties`)_ | Externalized grounded-answer system prompt |
+| `APP_RAG_SIMILARITY_THRESHOLD` | `0.65` | Minimum cosine similarity required; below this returns `"I don't know."` |
+| `APP_RAG_RERANK_THRESHOLD` | `0.50` | Minimum reranker relevance score when rerank scores are present |
+| `APP_RAG_CHAT_MODEL` | `gemma3:1b` | Model used for grounded answer generation |
+| `APP_RAG_TIMEOUT_MS` | `30000` | Timeout for grounded answer generation before safe fallback |
 
 ---
 
@@ -141,9 +150,65 @@ All prompts and model settings are externalized in `src/main/resources/applicati
 }
 ```
 
+### 5. End-to-End Grounded Answer with Citations (Task 1 + Task 2 + Task 3)
+- `POST /api/v1/retrieve/post/answer`
+- `GET /api/v1/retrieve/post/answer?query=...&topN=20&topK=5&similarityThreshold=0.65`
+
+```json
+{
+  "query": "What are the absolute contraindications for TECAR therapy?",
+  "topN": 20,
+  "topK": 5,
+  "windowBefore": 1,
+  "windowAfter": 1,
+  "tokenBudget": 2000,
+  "similarityThreshold": 0.65
+}
+```
+
+### 6. Direct Grounding & Citation Formatting on Stitched Blocks
+- `POST /api/v1/retrieve/post/ground`
+
+```json
+{
+  "query": "What are the absolute contraindications for TECAR therapy?",
+  "similarityThreshold": 0.65,
+  "blocks": [
+    {
+      "docId": "doc-tecar-01",
+      "version": "1.0",
+      "source": "tecar-device-manual.pdf",
+      "startChunkIndex": 3,
+      "endChunkIndex": 3,
+      "stitchedChunkIndices": [3],
+      "content": "Absolute contraindications for TECAR device use include implanted electronic devices such as cardiac pacemakers, pregnancy, active malignancy in the treatment area, and acute thrombophlebitis.",
+      "metadata": {"page": 4},
+      "rerankScore": 0.9,
+      "vectorScore": 0.84,
+      "estimatedTokens": 30,
+      "overlapCharsRemoved": 0,
+      "truncatedByTokenBudget": false
+    }
+  ]
+}
+```
+
 ---
 
-## Golden-Set Evaluation & Measured Latency
+## Similarity Threshold Justification & Out-of-Scope Evaluation (Task 3)
+
+Measured live with `nomic-embed-text:latest` (`768`-dim cosine similarity) comparing the **6 in-scope clinic questions** (`eval/golden-set.json`) against **10 out-of-scope questions** (`eval/out-of-scope-questions.json`):
+
+| Query Group | Count | Min Cosine Sim | Avg Cosine Sim | Max Cosine Sim | Refused (`"I don't know."`) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **In-Scope (Clinic)** | `6` | `0.7993` | `0.8554` | `0.9060` | `0 / 6` |
+| **Out-of-Scope** | `10` | `0.3603` | `0.4641` | `0.5420` | **`10 / 10`** |
+
+- **Chosen threshold (`app.rag.similarity-threshold = 0.65`):** sits squarely inside the `[0.5420, 0.7993]` separation gap with a `> 0.10` safety margin on both sides, refusing **10/10 out-of-scope questions** while admitting **6/6 in-scope clinic queries**.
+
+---
+
+## Golden-Set Evaluation & Measured Latency (Task 1)
 
 Measured against `src/main/resources/eval/golden-set.json` (**6 medical rehabilitation clinic queries** covering post-op ACL protocols, TECAR device manuals, and Ministry of Health regulations; 5 candidates per query → `topK=2`) using live local Ollama (`gemma3:1b@sha256:97558784bdc9`):
 

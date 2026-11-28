@@ -2,8 +2,11 @@ package com.example.rag.retrieval_post.service;
 
 import com.example.rag.retrieval_post.config.RerankProperties;
 import com.example.rag.retrieval_post.config.StitchingProperties;
+import com.example.rag.retrieval_post.dto.DirectGroundRequest;
 import com.example.rag.retrieval_post.dto.DirectRerankRequest;
 import com.example.rag.retrieval_post.dto.DirectStitchRequest;
+import com.example.rag.retrieval_post.dto.GroundedAnswerRequest;
+import com.example.rag.retrieval_post.dto.GroundedAnswerResponse;
 import com.example.rag.retrieval_post.dto.NeighborChunkDto;
 import com.example.rag.retrieval_post.dto.RankedChunkDto;
 import com.example.rag.retrieval_post.dto.RerankCandidateDto;
@@ -45,6 +48,9 @@ class PostRetrievalServiceTest {
     @Mock
     private NeighborStitchingService neighborStitchingService;
 
+    @Mock
+    private GroundingService groundingService;
+
     private RerankProperties properties;
     private StitchingProperties stitchingProperties;
     private PostRetrievalService postRetrievalService;
@@ -67,6 +73,7 @@ class PostRetrievalServiceTest {
                 vectorRetrievalRepository,
                 rerankerService,
                 neighborStitchingService,
+                groundingService,
                 properties,
                 stitchingProperties
         );
@@ -193,5 +200,24 @@ class PostRetrievalServiceTest {
 
         assertEquals(1, response.stitchedBlockCount());
         verify(neighborStitchingService).stitchWithPool(List.of(hit), List.of(prev), 1, 1, 1000);
+    }
+
+    @Test
+    void groundAndAnswer_ValidatesThresholdAndDelegates() {
+        assertThrows(InvalidRerankRequestException.class,
+                () -> postRetrievalService.groundBlocks(new DirectGroundRequest("valid", List.of(), 1.5)));
+        assertThrows(InvalidRerankRequestException.class,
+                () -> postRetrievalService.answerGrounded(
+                        new GroundedAnswerRequest("valid", 10, 3, true, 1, 1, 500, -0.1)));
+
+        GroundedAnswerResponse expected = new GroundedAnswerResponse(
+                "valid", "Grounded answer.", false, null, 0.65, 0.88, 0.90, 1, "gemma3:1b", 80L, List.of(), List.of());
+        when(groundingService.generateGroundedAnswer("valid", List.of(), 0.65)).thenReturn(expected);
+
+        GroundedAnswerResponse actual = postRetrievalService.groundBlocks(
+                new DirectGroundRequest("  valid  ", List.of(), 0.65));
+
+        assertEquals("Grounded answer.", actual.answer());
+        verify(groundingService).generateGroundedAnswer("valid", List.of(), 0.65);
     }
 }

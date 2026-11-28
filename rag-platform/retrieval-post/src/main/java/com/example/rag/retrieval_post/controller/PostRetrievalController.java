@@ -1,7 +1,10 @@
 package com.example.rag.retrieval_post.controller;
 
+import com.example.rag.retrieval_post.dto.DirectGroundRequest;
 import com.example.rag.retrieval_post.dto.DirectRerankRequest;
 import com.example.rag.retrieval_post.dto.DirectStitchRequest;
+import com.example.rag.retrieval_post.dto.GroundedAnswerRequest;
+import com.example.rag.retrieval_post.dto.GroundedAnswerResponse;
 import com.example.rag.retrieval_post.dto.RerankRequest;
 import com.example.rag.retrieval_post.dto.RerankResponse;
 import com.example.rag.retrieval_post.dto.StitchResponse;
@@ -69,5 +72,31 @@ public class PostRetrievalController {
     @PostMapping("/stitch/chunks")
     public ResponseEntity<StitchResponse> stitchChunks(@RequestBody DirectStitchRequest request) {
         return ResponseEntity.ok(postRetrievalService.stitchChunks(request));
+    }
+
+    @PostMapping("/answer")
+    public ResponseEntity<GroundedAnswerResponse> answerGrounded(@RequestBody GroundedAnswerRequest request) {
+        return ResponseEntity.ok(postRetrievalService.answerGrounded(request));
+    }
+
+    @GetMapping("/answer")
+    public ResponseEntity<GroundedAnswerResponse> answerGroundedGet(
+            @RequestParam("query") String query,
+            @RequestParam(value = "topN", required = false) Integer topN,
+            @RequestParam(value = "topK", required = false) Integer topK,
+            @RequestParam(value = "enableRerank", required = false) Boolean enableRerank,
+            @RequestParam(value = "windowBefore", required = false) Integer windowBefore,
+            @RequestParam(value = "windowAfter", required = false) Integer windowAfter,
+            @RequestParam(value = "tokenBudget", required = false) Integer tokenBudget,
+            @RequestParam(value = "similarityThreshold", required = false) Double similarityThreshold
+    ) {
+        GroundedAnswerRequest request = new GroundedAnswerRequest(
+                query, topN, topK, enableRerank, windowBefore, windowAfter, tokenBudget, similarityThreshold);
+        return ResponseEntity.ok(postRetrievalService.answerGrounded(request));
+    }
+
+    @PostMapping("/ground")
+    public ResponseEntity<GroundedAnswerResponse> groundBlocks(@RequestBody DirectGroundRequest request) {
+        return ResponseEntity.ok(postRetrievalService.groundBlocks(request));
     }
 }
