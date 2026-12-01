@@ -185,20 +185,25 @@ class PreRetrievalControllerIntegrationTest {
     }
 
     @Test
-    void search_PoliteQueryWithQuestionMarks_NormalizesBeforeVectorStore() throws Exception {
+    void search_PoliteQueryWithQuestionMarksAndAcronym_NormalizesAndExpandsBeforeVectorStore() throws Exception {
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
 
-        String rawQuery = "Hi, please could you tell me the audit retention rules???";
+        String rawQuery = "Hi, please could you tell me the MFA policy rules???";
+        String expectedNormalized = "the MFA policy rules";
+        String expectedExpanded = "the MFA (Multi-Factor Authentication) policy rules";
+
         mockMvc.perform(get("/api/v1/retrieve/pre/search")
                         .param("query", rawQuery))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.originalQuery").value(rawQuery))
-                .andExpect(jsonPath("$.normalizedQuery").value("the audit retention rules"))
-                .andExpect(jsonPath("$.query").value("the audit retention rules"));
+                .andExpect(jsonPath("$.normalizedQuery").value(expectedNormalized))
+                .andExpect(jsonPath("$.expandedQuery").value(expectedExpanded))
+                .andExpect(jsonPath("$.query").value(expectedExpanded))
+                .andExpect(jsonPath("$.appliedExpansions.MFA").value("Multi-Factor Authentication"));
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(vectorStore).similaritySearch(captor.capture());
-        assertEquals("the audit retention rules", captor.getValue().getQuery());
+        assertEquals(expectedExpanded, captor.getValue().getQuery());
     }
 
     @Test
@@ -224,5 +229,42 @@ class PreRetrievalControllerIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400));
 
         verifyNoInteractions(vectorStore);
+    }
+
+    @Test
+    void expandEndpoint_AcronymMatch_AppendsFullFormKeepingAcronym() throws Exception {
+        mockMvc.perform(get("/api/v1/retrieve/pre/expand")
+                        .param("query", "RBAC rules for API access"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expanded").value(true))
+                .andExpect(jsonPath("$.expandedQuery")
+                        .value("RBAC (Role-Based Access Control) rules for API (Application Programming Interface) access"))
+                .andExpect(jsonPath("$.appliedExpansions.RBAC").value("Role-Based Access Control"))
+                .andExpect(jsonPath("$.appliedExpansions.API").value("Application Programming Interface"));
+    }
+
+    @Test
+    void expandEndpoint_WordBoundaryAndZeroMatches_PassesThroughUnchanged() throws Exception {
+        mockMvc.perform(get("/api/v1/retrieve/pre/expand")
+                        .param("query", "capital chapter quarterly budget"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expanded").value(false))
+                .andExpect(jsonPath("$.expandedQuery").value("capital chapter quarterly budget"));
+    }
+
+    @Test
+    void expandEndpoint_BlankQuery_Returns400() throws Exception {
+        mockMvc.perform(get("/api/v1/retrieve/pre/expand"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void getExpansionDictionary_ReturnsLoadedExternalYamlEntries() throws Exception {
+        mockMvc.perform(get("/api/v1/retrieve/pre/expansions/dictionary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.acronyms.MFA").value("Multi-Factor Authentication"))
+                .andExpect(jsonPath("$.acronyms.RBAC").value("Role-Based Access Control"));
     }
 }

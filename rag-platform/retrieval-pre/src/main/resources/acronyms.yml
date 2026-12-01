@@ -1,0 +1,38 @@
+# External, editable acronym and synonym dictionary for pre-retrieval query expansion.
+# Replace this file (or override APP_ACRONYMS_FILE=file:/path/to/acronyms.yml) to switch domains.
+
+acronyms:
+  RAG: "Retrieval-Augmented Generation"
+  RBAC: "Role-Based Access Control"
+  GDPR: "General Data Protection Regulation"
+  HIPAA: "Health Insurance Portability and Accountability Act"
+  ISO: "International Organization for Standardization"
+  SOC: "System and Organization Controls"
+  MFA: "Multi-Factor Authentication"
+  SSO: "Single Sign-On"
+  SLA: "Service Level Agreement"
+  PII: "Personally Identifiable Information"
+  JWT: "JSON Web Token"
+  API: "Application Programming Interface"
+  ACL: "Anterior Cruciate Ligament"
+  ROM: "Range of Motion"
+  EMG: "Electromyography"
+  TENS: "Transcutaneous Electrical Nerve Stimulation"
+  NSAID: "Nonsteroidal Anti-Inflammatory Drug"
+  PT: "Physical Therapy"
+  OT: "Occupational Therapy"
+
+synonyms:
+  retention:
+    - "data archiving"
+    - "storage duration"
+  audit:
+    - "compliance review"
+    - "inspection"
+  breach:
+    - "security incident"
+    - "unauthorized access"
+  rehab:
+    - "rehabilitation"
+  mobility:
+    - "joint flexibility"

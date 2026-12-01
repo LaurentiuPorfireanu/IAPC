@@ -1,0 +1,279 @@
+{
+  "info": {
+    "name": "EduPulse AI - Retrieval-Pre (Story 3 - Task 3: Acronym & Synonym Expansion)",
+    "description": "Demonstrates external YAML acronym/synonym expansion: appending full forms while keeping acronyms, word-boundary protection, zero-match passthrough, and full search pipeline integration.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "jwtToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwtToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. View Loaded Acronym & Synonym Dictionary",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/expansions/dictionary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "expansions",
+            "dictionary"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Dictionary loaded from external acronyms.yml', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.enabled).to.eql(true);",
+              "  pm.expect(json.acronyms.MFA).to.eql('Multi-Factor Authentication');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Expand Acronyms & Synonyms (Appends Full Form)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/expand?query=MFA%20policy%20for%20RBAC%20breach%20response",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "expand"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "MFA policy for RBAC breach response"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Keeps acronym and appends full form', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.expanded).to.eql(true);",
+              "  pm.expect(json.expandedQuery).to.include('MFA (Multi-Factor Authentication)');",
+              "  pm.expect(json.expandedQuery).to.include('RBAC (Role-Based Access Control)');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Word-Boundary Protection (No Partial Matches)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/expand?query=capital%20chapter%20adapt%20protocol",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "expand"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "capital chapter adapt protocol"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Partial matches inside words do not trigger', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.expanded).to.eql(false);",
+              "  pm.expect(json.expandedQuery).to.eql('capital chapter adapt protocol');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Zero Matches Passthrough (No Exception)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/expand?query=quarterly%20budget%20overview",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "expand"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "quarterly budget overview"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Passes original query through unchanged', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.expanded).to.eql(false);",
+              "  pm.expect(json.expandedQuery).to.eql('quarterly budget overview');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Full Pipeline Search (Normalize + Expand + Metadata Filter)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/search?query=Please%20explain%20MFA%20and%20RBAC%20rules???&filter=is_latest:eq:true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "Please explain MFA and RBAC rules???"
+            },
+            {
+              "key": "filter",
+              "value": "is_latest:eq:true"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Normalizes and expands query before search', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.normalizedQuery).to.eql('MFA and RBAC rules');",
+              "  pm.expect(json.expandedQuery).to.include('MFA (Multi-Factor Authentication)');",
+              "  pm.expect(json.expandedQuery).to.include('RBAC (Role-Based Access Control)');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Error Case - Blank Query (400)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/expand?query=",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "expand"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

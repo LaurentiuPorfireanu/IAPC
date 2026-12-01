@@ -6,7 +6,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @EnableConfigurationProperties({
         MetadataFilterProperties.class,
-        QueryNormalizationProperties.class
+        QueryNormalizationProperties.class,
+        AcronymExpansionProperties.class
 })
 public class RetrievalPreConfig {
 }

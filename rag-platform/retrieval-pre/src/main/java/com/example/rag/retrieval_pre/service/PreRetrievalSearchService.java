@@ -2,6 +2,7 @@ package com.example.rag.retrieval_pre.service;
 
 import com.example.rag.retrieval_pre.config.MetadataFilterProperties;
 import com.example.rag.retrieval_pre.dto.DocumentHitDto;
+import com.example.rag.retrieval_pre.dto.ExpandedQueryResult;
 import com.example.rag.retrieval_pre.dto.MetadataFilter;
 import com.example.rag.retrieval_pre.dto.NormalizedQueryResult;
 import com.example.rag.retrieval_pre.dto.PreRetrievalSearchResponse;
@@ -21,17 +22,20 @@ public class PreRetrievalSearchService {
     private static final Logger log = LoggerFactory.getLogger(PreRetrievalSearchService.class);
 
     private final QueryNormalizationService queryNormalizationService;
+    private final AcronymExpansionService acronymExpansionService;
     private final MetadataFilterService metadataFilterService;
     private final VectorSearchRepository vectorSearchRepository;
     private final MetadataFilterProperties filterProperties;
 
     public PreRetrievalSearchService(
             QueryNormalizationService queryNormalizationService,
+            AcronymExpansionService acronymExpansionService,
             MetadataFilterService metadataFilterService,
             VectorSearchRepository vectorSearchRepository,
             MetadataFilterProperties filterProperties
     ) {
         this.queryNormalizationService = queryNormalizationService;
+        this.acronymExpansionService = acronymExpansionService;
         this.metadataFilterService = metadataFilterService;
         this.vectorSearchRepository = vectorSearchRepository;
         this.filterProperties = filterProperties;
@@ -45,30 +49,36 @@ public class PreRetrievalSearchService {
         NormalizedQueryResult normalizedResult = queryNormalizationService.normalize(query);
         String normalizedQuery = normalizedResult.normalizedQuery();
 
+        ExpandedQueryResult expandedResult = acronymExpansionService.expand(normalizedQuery);
+        String effectiveQuery = expandedResult.expandedQuery();
+
         int resolvedTopK = resolveTopK(requestedTopK);
         MetadataFilter validatedFilter = metadataFilterService.parseAndValidate(queryParams);
         Filter.Expression filterExpression = metadataFilterService.toFilterExpression(validatedFilter);
 
         if (validatedFilter == null) {
-            log.info("Executing pre-retrieval search without metadata filter (standard flow) [originalQuery='{}', normalizedQuery='{}', topK={}]",
-                    normalizedResult.originalQuery(), normalizedQuery, resolvedTopK);
+            log.info("Executing pre-retrieval search without metadata filter (standard flow) [originalQuery='{}', normalizedQuery='{}', expandedQuery='{}', topK={}]",
+                    normalizedResult.originalQuery(), normalizedQuery, effectiveQuery, resolvedTopK);
         } else {
-            log.info("Executing pre-retrieval search with validated metadata filter [originalQuery='{}', normalizedQuery='{}', topK={}, groups={}, conditions={}, rootOperator={}]",
-                    normalizedResult.originalQuery(), normalizedQuery, resolvedTopK,
+            log.info("Executing pre-retrieval search with validated metadata filter [originalQuery='{}', normalizedQuery='{}', expandedQuery='{}', topK={}, groups={}, conditions={}, rootOperator={}]",
+                    normalizedResult.originalQuery(), normalizedQuery, effectiveQuery, resolvedTopK,
                     validatedFilter.groups().size(), validatedFilter.totalConditionCount(), validatedFilter.rootOperator());
         }
 
-        List<Document> documents = vectorSearchRepository.search(normalizedQuery, resolvedTopK, filterExpression);
+        List<Document> documents = vectorSearchRepository.search(effectiveQuery, resolvedTopK, filterExpression);
         List<DocumentHitDto> hits = documents.stream()
                 .map(doc -> new DocumentHitDto(doc.getId(), doc.getText(), doc.getMetadata()))
                 .toList();
 
-        log.info("Pre-retrieval search completed [results={}, filterApplied={}]", hits.size(), validatedFilter != null);
+        log.info("Pre-retrieval search completed [results={}, filterApplied={}, expanded={}]",
+                hits.size(), validatedFilter != null, expandedResult.expanded());
 
         return new PreRetrievalSearchResponse(
-                normalizedQuery,
+                effectiveQuery,
                 normalizedResult.originalQuery(),
                 normalizedQuery,
+                effectiveQuery,
+                expandedResult.appliedExpansions(),
                 resolvedTopK,
                 validatedFilter != null,
                 validatedFilter,

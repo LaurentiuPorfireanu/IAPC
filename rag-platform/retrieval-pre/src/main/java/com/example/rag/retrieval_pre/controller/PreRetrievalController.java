@@ -1,8 +1,11 @@
 package com.example.rag.retrieval_pre.controller;
 
+import com.example.rag.retrieval_pre.dto.ExpandedQueryResult;
+import com.example.rag.retrieval_pre.dto.ExpansionDictionaryResponse;
 import com.example.rag.retrieval_pre.dto.FilterMetadataSchemaResponse;
 import com.example.rag.retrieval_pre.dto.NormalizedQueryResult;
 import com.example.rag.retrieval_pre.dto.PreRetrievalSearchResponse;
+import com.example.rag.retrieval_pre.service.AcronymExpansionService;
 import com.example.rag.retrieval_pre.service.MetadataFilterService;
 import com.example.rag.retrieval_pre.service.PreRetrievalSearchService;
 import com.example.rag.retrieval_pre.service.QueryNormalizationService;
@@ -20,15 +23,18 @@ public class PreRetrievalController {
     private final PreRetrievalSearchService searchService;
     private final MetadataFilterService metadataFilterService;
     private final QueryNormalizationService queryNormalizationService;
+    private final AcronymExpansionService acronymExpansionService;
 
     public PreRetrievalController(
             PreRetrievalSearchService searchService,
             MetadataFilterService metadataFilterService,
-            QueryNormalizationService queryNormalizationService
+            QueryNormalizationService queryNormalizationService,
+            AcronymExpansionService acronymExpansionService
     ) {
         this.searchService = searchService;
         this.metadataFilterService = metadataFilterService;
         this.queryNormalizationService = queryNormalizationService;
+        this.acronymExpansionService = acronymExpansionService;
     }
 
     @GetMapping("/search")
@@ -47,6 +53,19 @@ public class PreRetrievalController {
     ) {
         NormalizedQueryResult result = queryNormalizationService.normalize(query);
         return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/expand")
+    public ResponseEntity<ExpandedQueryResult> expand(
+            @RequestParam(name = "query", required = false) String query
+    ) {
+        ExpandedQueryResult result = acronymExpansionService.expand(query);
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/expansions/dictionary")
+    public ResponseEntity<ExpansionDictionaryResponse> getExpansionDictionary() {
+        return ResponseEntity.ok(acronymExpansionService.getDictionary());
     }
 
     @GetMapping("/filters/metadata")
