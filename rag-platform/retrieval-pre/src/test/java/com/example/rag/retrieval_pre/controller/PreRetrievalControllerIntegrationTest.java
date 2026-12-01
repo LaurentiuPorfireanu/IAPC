@@ -183,4 +183,46 @@ class PreRetrievalControllerIntegrationTest {
                 .andExpect(jsonPath("$.validLogicalOperators", hasItem("AND")))
                 .andExpect(jsonPath("$.validLogicalOperators", hasItem("OR")));
     }
+
+    @Test
+    void search_PoliteQueryWithQuestionMarks_NormalizesBeforeVectorStore() throws Exception {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+
+        String rawQuery = "Hi, please could you tell me the audit retention rules???";
+        mockMvc.perform(get("/api/v1/retrieve/pre/search")
+                        .param("query", rawQuery))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.originalQuery").value(rawQuery))
+                .andExpect(jsonPath("$.normalizedQuery").value("the audit retention rules"))
+                .andExpect(jsonPath("$.query").value("the audit retention rules"));
+
+        ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(vectorStore).similaritySearch(captor.capture());
+        assertEquals("the audit retention rules", captor.getValue().getQuery());
+    }
+
+    @Test
+    void normalizeEndpoint_PoliteQuery_ReturnsNormalizedResult() throws Exception {
+        mockMvc.perform(get("/api/v1/retrieve/pre/normalize")
+                        .param("query", "Could you please explain the backup policy???"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.originalQuery").value("Could you please explain the backup policy???"))
+                .andExpect(jsonPath("$.normalizedQuery").value("the backup policy"))
+                .andExpect(jsonPath("$.appliedRules", hasItem("trim-trailing-question-marks")))
+                .andExpect(jsonPath("$.appliedRules", hasItem("strip-modal-request-prefix")));
+    }
+
+    @Test
+    void normalizeEndpoint_OnlyPoliteFillerOrBlank_Returns400() throws Exception {
+        mockMvc.perform(get("/api/v1/retrieve/pre/normalize")
+                        .param("query", "Please???"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        mockMvc.perform(get("/api/v1/retrieve/pre/normalize"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verifyNoInteractions(vectorStore);
+    }
 }

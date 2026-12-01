@@ -133,10 +133,10 @@ class MetadataFilterServiceTest {
     }
 
     @Test
-    void parseAndValidate_DirectAndBracketUrlParams_ParsesCorrectly() {
+    void parseAndValidate_DirectDotAndBracketUrlParams_ParsesCorrectly() {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("doc_id", "doc-042");
-        params.add("page[gte]", "3");
+        params.add("page.gte", "3");
         params.add("page[lte]", "10");
 
         MetadataFilter filter = service.parseAndValidate(params);

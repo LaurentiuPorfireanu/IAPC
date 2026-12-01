@@ -30,6 +30,7 @@ public class MetadataFilterService {
 
     private static final Set<String> RESERVED_PARAMS = Set.of("query", "topK", "logic", "filter", "filterGroup");
     private static final Pattern BRACKET_PARAM_PATTERN = Pattern.compile("^([a-zA-Z0-9_]+)\\[([a-zA-Z]+)]$");
+    private static final Pattern DOT_PARAM_PATTERN = Pattern.compile("^([a-zA-Z0-9_]+)\\.([a-zA-Z]+)$");
 
     private final MetadataFilterProperties properties;
 
@@ -192,11 +193,13 @@ public class MetadataFilterService {
     }
 
     private FilterCondition parseDirectParameter(String paramName, String rawValue) {
-        Matcher matcher = BRACKET_PARAM_PATTERN.matcher(paramName);
-        if (matcher.matches()) {
-            String field = matcher.group(1);
-            String operatorCode = matcher.group(2);
-            return buildValidatedCondition(field, operatorCode, rawValue);
+        Matcher bracketMatcher = BRACKET_PARAM_PATTERN.matcher(paramName);
+        if (bracketMatcher.matches()) {
+            return buildValidatedCondition(bracketMatcher.group(1), bracketMatcher.group(2), rawValue);
+        }
+        Matcher dotMatcher = DOT_PARAM_PATTERN.matcher(paramName);
+        if (dotMatcher.matches()) {
+            return buildValidatedCondition(dotMatcher.group(1), dotMatcher.group(2), rawValue);
         }
         return buildValidatedCondition(paramName, FilterOperator.EQ.getCode(), rawValue);
     }

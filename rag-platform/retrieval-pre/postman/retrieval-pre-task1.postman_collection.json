@@ -292,7 +292,7 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/api/v1/retrieve/pre/search?query=access%20control&filter=org_unit:in:unit-a,unit-b&page[gte]=1&is_latest=true&logic=AND",
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/search?query=access%20control&filter=org_unit:in:unit-a,unit-b&page.gte=1&is_latest=true&logic=AND",
           "host": [
             "{{baseUrl}}"
           ],
@@ -313,7 +313,7 @@
               "value": "org_unit:in:unit-a,unit-b"
             },
             {
-              "key": "page[gte]",
+              "key": "page.gte",
               "value": "1"
             },
             {
@@ -326,7 +326,24 @@
             }
           ]
         }
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Direct params and IN operator parsed', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.filterApplied).to.eql(true);",
+              "  pm.expect(json.appliedFilter.rootOperator).to.eql('AND');",
+              "  pm.expect(json.appliedFilter.groups[0].conditions.length).to.eql(3);",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "7. Error Case - Invalid Metadata Field (400 listing valid fields)",

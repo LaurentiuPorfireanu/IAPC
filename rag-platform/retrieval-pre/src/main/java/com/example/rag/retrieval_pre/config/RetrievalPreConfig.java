@@ -4,6 +4,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(MetadataFilterProperties.class)
+@EnableConfigurationProperties({
+        MetadataFilterProperties.class,
+        QueryNormalizationProperties.class
+})
 public class RetrievalPreConfig {
 }

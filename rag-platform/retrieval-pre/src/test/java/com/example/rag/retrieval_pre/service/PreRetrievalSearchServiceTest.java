@@ -5,6 +5,7 @@ import com.example.rag.retrieval_pre.dto.FilterCondition;
 import com.example.rag.retrieval_pre.dto.FilterOperator;
 import com.example.rag.retrieval_pre.dto.LogicalOperator;
 import com.example.rag.retrieval_pre.dto.MetadataFilter;
+import com.example.rag.retrieval_pre.dto.NormalizedQueryResult;
 import com.example.rag.retrieval_pre.dto.PreRetrievalSearchResponse;
 import com.example.rag.retrieval_pre.repository.VectorSearchRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,9 @@ import static org.mockito.Mockito.when;
 class PreRetrievalSearchServiceTest {
 
     @Mock
+    private QueryNormalizationService queryNormalizationService;
+
+    @Mock
     private MetadataFilterService metadataFilterService;
 
     @Mock
@@ -47,27 +51,42 @@ class PreRetrievalSearchServiceTest {
         MetadataFilterProperties properties = new MetadataFilterProperties();
         properties.setDefaultTopK(5);
         properties.setMaxTopK(50);
-        searchService = new PreRetrievalSearchService(metadataFilterService, vectorSearchRepository, properties);
+        searchService = new PreRetrievalSearchService(
+                queryNormalizationService,
+                metadataFilterService,
+                vectorSearchRepository,
+                properties
+        );
     }
 
     @Test
-    void search_NullFilter_FallsThroughToStandardFlow() {
+    void search_NullFilter_NormalizesQueryAndFallsThroughToStandardFlow() {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        params.add("query", "audit retention policy");
+        params.add("query", "Please tell me the audit retention policy???");
 
         Document doc = new Document("chunk-1", "Retention period is 7 years.", Map.of("doc_id", "doc-001", "page", 1));
+        when(queryNormalizationService.normalize("Please tell me the audit retention policy???"))
+                .thenReturn(new NormalizedQueryResult(
+                        "Please tell me the audit retention policy???",
+                        "the audit retention policy",
+                        List.of("trim-trailing-question-marks", "strip-please-prefix", "strip-polite-verb-prefix")
+                ));
         when(metadataFilterService.parseAndValidate(params)).thenReturn(null);
         when(metadataFilterService.toFilterExpression(null)).thenReturn(null);
-        when(vectorSearchRepository.search("audit retention policy", 5, null)).thenReturn(List.of(doc));
+        when(vectorSearchRepository.search("the audit retention policy", 5, null)).thenReturn(List.of(doc));
 
-        PreRetrievalSearchResponse response = searchService.search("audit retention policy", null, params);
+        PreRetrievalSearchResponse response = searchService.search(
+                "Please tell me the audit retention policy???", null, params);
 
+        assertEquals("the audit retention policy", response.query());
+        assertEquals("Please tell me the audit retention policy???", response.originalQuery());
+        assertEquals("the audit retention policy", response.normalizedQuery());
         assertFalse(response.filterApplied());
         assertNull(response.appliedFilter());
         assertEquals(5, response.topK());
         assertEquals(1, response.resultCount());
         assertEquals("chunk-1", response.results().get(0).id());
-        verify(vectorSearchRepository).search("audit retention policy", 5, null);
+        verify(vectorSearchRepository).search("the audit retention policy", 5, null);
     }
 
     @Test
@@ -83,6 +102,8 @@ class PreRetrievalSearchServiceTest {
         Filter.Expression expression = new FilterExpressionBuilder().eq("doc_id", "doc-001").build();
         Document doc = new Document("chunk-2", "Role-based access control rules.", Map.of("doc_id", "doc-001"));
 
+        when(queryNormalizationService.normalize("access control"))
+                .thenReturn(new NormalizedQueryResult("access control", "access control", List.of()));
         when(metadataFilterService.parseAndValidate(params)).thenReturn(validatedFilter);
         when(metadataFilterService.toFilterExpression(validatedFilter)).thenReturn(expression);
         when(vectorSearchRepository.search("access control", 10, expression)).thenReturn(List.of(doc));
@@ -102,6 +123,8 @@ class PreRetrievalSearchServiceTest {
         params.add("query", "audit");
         params.add("filter", "bad_field:eq:value");
 
+        when(queryNormalizationService.normalize("audit"))
+                .thenReturn(new NormalizedQueryResult("audit", "audit", List.of()));
         when(metadataFilterService.parseAndValidate(params))
                 .thenThrow(new InvalidMetadataFilterException("Invalid field", List.of("doc_id"), List.of("eq")));
 
@@ -112,6 +135,11 @@ class PreRetrievalSearchServiceTest {
     @Test
     void search_BlankQueryOrInvalidTopK_ThrowsIllegalArgumentAndNeverCallsRepository() {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+
+        when(queryNormalizationService.normalize("   "))
+                .thenThrow(new IllegalArgumentException("Query parameter 'query' must not be empty"));
+        when(queryNormalizationService.normalize("valid query"))
+                .thenReturn(new NormalizedQueryResult("valid query", "valid query", List.of()));
 
         assertThrows(IllegalArgumentException.class, () -> searchService.search("   ", 5, params));
         assertThrows(IllegalArgumentException.class, () -> searchService.search("valid query", 0, params));

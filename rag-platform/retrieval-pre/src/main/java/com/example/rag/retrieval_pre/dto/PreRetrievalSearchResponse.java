@@ -4,6 +4,8 @@ import java.util.List;
 
 public record PreRetrievalSearchResponse(
         String query,
+        String originalQuery,
+        String normalizedQuery,
         int topK,
         boolean filterApplied,
         MetadataFilter appliedFilter,
