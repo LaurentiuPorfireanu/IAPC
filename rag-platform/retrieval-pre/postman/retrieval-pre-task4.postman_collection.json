@@ -1,0 +1,259 @@
+{
+  "info": {
+    "name": "EduPulse AI - Retrieval-Pre (Story 3 - Task 4: Multi-Query Expander & RRF)",
+    "description": "Demonstrates multi-query expansion via Ollama, latency/token/cost metrics and caps, Reciprocal Rank Fusion (RRF), baseline vs multi-query comparison, Recall@k evaluation, and fallback handling.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "jwtToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwtToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Generate Multi-Query Variants (With Latency & Token/Cost Metrics)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/multi-query/expand?query=audit%20retention%20policy",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "multi-query",
+            "expand"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "audit retention policy"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns query list and latency/token metrics', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.allQueries).to.be.an('array').and.not.be.empty;",
+              "  pm.expect(json.addedLatencyMs).to.be.a('number');",
+              "  pm.expect(json.totalTokens).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Full Pre-Retrieval Search WITH Multi-Query & RRF Fusion",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/search?query=Please%20explain%20MFA%20retention%20rules???&topK=5&multiQuery=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "Please explain MFA retention rules???"
+            },
+            {
+              "key": "topK",
+              "value": "5"
+            },
+            {
+              "key": "multiQuery",
+              "value": "true"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Includes multiQuery metrics and fusionMethod', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.multiQuery).to.be.an('object');",
+              "  pm.expect(['RRF', 'SINGLE_QUERY']).to.include(json.fusionMethod);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Baseline Search WITHOUT Multi-Query (multiQuery=false)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/search?query=Please%20explain%20MFA%20retention%20rules???&topK=5&multiQuery=false",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "Please explain MFA retention rules???"
+            },
+            {
+              "key": "topK",
+              "value": "5"
+            },
+            {
+              "key": "multiQuery",
+              "value": "false"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Runs baseline single-query flow', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.fusionMethod).to.eql('SINGLE_QUERY');",
+              "  pm.expect(json.multiQuery.fallbackReason).to.eql('DISABLED_BY_REQUEST');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Evaluate Recall@k (Baseline vs Multi-Query Expander)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"k\": 5,\n  \"cases\": [\n    {\n      \"query\": \"audit log retention schedule\",\n      \"relevantDocIds\": [\"doc-001\", \"doc-002\"]\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/evaluate/recall",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "evaluate",
+            "recall"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns baseline vs multi-query Recall@k comparison', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.averageBaselineRecallAtK).to.be.a('number');",
+              "  pm.expect(json.averageMultiQueryRecallAtK).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Error Case - Blank Query (400)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/multi-query/expand?query=",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "multi-query",
+            "expand"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

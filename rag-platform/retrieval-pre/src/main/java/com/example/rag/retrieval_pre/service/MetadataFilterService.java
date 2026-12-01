@@ -28,7 +28,8 @@ public class MetadataFilterService {
 
     private static final Logger log = LoggerFactory.getLogger(MetadataFilterService.class);
 
-    private static final Set<String> RESERVED_PARAMS = Set.of("query", "topK", "logic", "filter", "filterGroup");
+    private static final Set<String> RESERVED_PARAMS =
+            Set.of("query", "topK", "logic", "filter", "filterGroup", "multiQuery");
     private static final Pattern BRACKET_PARAM_PATTERN = Pattern.compile("^([a-zA-Z0-9_]+)\\[([a-zA-Z]+)]$");
     private static final Pattern DOT_PARAM_PATTERN = Pattern.compile("^([a-zA-Z0-9_]+)\\.([a-zA-Z]+)$");
 

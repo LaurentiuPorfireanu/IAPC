@@ -2,6 +2,13 @@ package com.example.rag.retrieval_pre.controller;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -9,6 +16,7 @@ import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -38,6 +47,9 @@ class PreRetrievalControllerIntegrationTest {
 
     @MockitoBean
     private VectorStore vectorStore;
+
+    @MockitoBean
+    private ChatModel chatModel;
 
     @Test
     void search_NullFilter_FallsThroughToStandardFlowAndReturns200() throws Exception {
@@ -266,5 +278,119 @@ class PreRetrievalControllerIntegrationTest {
                 .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.acronyms.MFA").value("Multi-Factor Authentication"))
                 .andExpect(jsonPath("$.acronyms.RBAC").value("Role-Based Access Control"));
+    }
+
+    @Test
+    void multiQueryExpandEndpoint_ReturnsConfiguredVariantsAndMetrics() throws Exception {
+        DefaultUsage usage = new DefaultUsage(40, 30, 70);
+        ChatResponse response = new ChatResponse(
+                List.of(new Generation(new AssistantMessage(
+                        "1. data storage retention window\n2. record archiving policy\n3. compliance deletion timeline"))),
+                ChatResponseMetadata.builder().usage(usage).build()
+        );
+        when(chatModel.call(any(Prompt.class))).thenReturn(response);
+
+        mockMvc.perform(get("/api/v1/retrieve/pre/multi-query/expand")
+                        .param("query", "log retention"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fallbackUsed").value(false))
+                .andExpect(jsonPath("$.variants.length()").value(3))
+                .andExpect(jsonPath("$.allQueries.length()").value(4))
+                .andExpect(jsonPath("$.totalTokens").value(70));
+    }
+
+    @Test
+    void multiQueryExpandEndpoint_WhenLlmFails_FallsBackToOriginalQuery() throws Exception {
+        when(chatModel.call(any(Prompt.class))).thenThrow(new RuntimeException("Connection refused"));
+
+        mockMvc.perform(get("/api/v1/retrieve/pre/multi-query/expand")
+                        .param("query", "incident escalation"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fallbackUsed").value(true))
+                .andExpect(jsonPath("$.fallbackReason").value("EXPANDER_ERROR"))
+                .andExpect(jsonPath("$.allQueries.length()").value(1))
+                .andExpect(jsonPath("$.allQueries[0]").value("incident escalation"));
+    }
+
+    @Test
+    void search_WithMultiQueryVariants_FusesResultsViaRrf() throws Exception {
+        ChatResponse llmResponse = new ChatResponse(
+                List.of(new Generation(new AssistantMessage("archiving schedule\ndocument lifecycle"))),
+                ChatResponseMetadata.builder().usage(new DefaultUsage(25, 15, 40)).build()
+        );
+        when(chatModel.call(any(Prompt.class))).thenReturn(llmResponse);
+
+        Document docA = new Document("doc-a", "Doc A", Map.of("doc_id", "doc-a"));
+        Document docB = new Document("doc-b", "Doc B", Map.of("doc_id", "doc-b"));
+        Document docC = new Document("doc-c", "Doc C", Map.of("doc_id", "doc-c"));
+
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenAnswer(inv -> {
+            SearchRequest req = inv.getArgument(0);
+            if ("archiving schedule".equals(req.getQuery())) {
+                return List.of(docB, docC);
+            }
+            if ("document lifecycle".equals(req.getQuery())) {
+                return List.of(docB, docA);
+            }
+            return List.of(docA, docB);
+        });
+
+        mockMvc.perform(get("/api/v1/retrieve/pre/search")
+                        .param("query", "storage duration")
+                        .param("topK", "2")
+                        .param("multiQuery", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fusionMethod").value("RRF"))
+                .andExpect(jsonPath("$.multiQuery.fallbackUsed").value(false))
+                .andExpect(jsonPath("$.results[0].id").value("doc-b"));
+    }
+
+    @Test
+    void evaluateRecallEndpoint_ReportsBaselineVsMultiQueryRecallAtK() throws Exception {
+        ChatResponse llmResponse = new ChatResponse(
+                List.of(new Generation(new AssistantMessage("record archiving duration"))),
+                ChatResponseMetadata.builder().usage(new DefaultUsage(20, 10, 30)).build()
+        );
+        when(chatModel.call(any(Prompt.class))).thenReturn(llmResponse);
+
+        Document doc1 = new Document("doc-1", "Log retention 1", Map.of("doc_id", "doc-1"));
+        Document doc2 = new Document("doc-2", "Archiving duration 2", Map.of("doc_id", "doc-2"));
+        Document noise = new Document("noise-1", "Unrelated", Map.of("doc_id", "noise-1"));
+
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenAnswer(inv -> {
+            SearchRequest req = inv.getArgument(0);
+            if ("record archiving duration".equals(req.getQuery())) {
+                return List.of(doc2, doc1);
+            }
+            return List.of(doc1, noise);
+        });
+
+        String payload = """
+                {
+                  "k": 2,
+                  "cases": [
+                    {
+                      "query": "keep logs",
+                      "relevantDocIds": ["doc-1", "doc-2"]
+                    }
+                  ]
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/retrieve/pre/evaluate/recall")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.k").value(2))
+                .andExpect(jsonPath("$.averageBaselineRecallAtK").value(0.5))
+                .andExpect(jsonPath("$.averageMultiQueryRecallAtK").value(1.0))
+                .andExpect(jsonPath("$.recallDelta").value(0.5));
+    }
+
+    @Test
+    void multiQueryExpandEndpoint_BlankQuery_Returns400() throws Exception {
+        mockMvc.perform(get("/api/v1/retrieve/pre/multi-query/expand"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 }

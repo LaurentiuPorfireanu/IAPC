@@ -11,6 +11,8 @@ public record PreRetrievalSearchResponse(
         String normalizedQuery,
         String expandedQuery,
         Map<String, String> appliedExpansions,
+        MultiQueryExpansionResult multiQuery,
+        String fusionMethod,
         int topK,
         boolean filterApplied,
         MetadataFilter appliedFilter,

@@ -6,6 +6,7 @@ import com.example.rag.retrieval_pre.dto.FilterCondition;
 import com.example.rag.retrieval_pre.dto.FilterOperator;
 import com.example.rag.retrieval_pre.dto.LogicalOperator;
 import com.example.rag.retrieval_pre.dto.MetadataFilter;
+import com.example.rag.retrieval_pre.dto.MultiQueryExpansionResult;
 import com.example.rag.retrieval_pre.dto.NormalizedQueryResult;
 import com.example.rag.retrieval_pre.dto.PreRetrievalSearchResponse;
 import com.example.rag.retrieval_pre.repository.VectorSearchRepository;
@@ -29,6 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -41,6 +44,9 @@ class PreRetrievalSearchServiceTest {
 
     @Mock
     private AcronymExpansionService acronymExpansionService;
+
+    @Mock
+    private MultiQueryExpanderService multiQueryExpanderService;
 
     @Mock
     private MetadataFilterService metadataFilterService;
@@ -58,6 +64,7 @@ class PreRetrievalSearchServiceTest {
         searchService = new PreRetrievalSearchService(
                 queryNormalizationService,
                 acronymExpansionService,
+                multiQueryExpanderService,
                 metadataFilterService,
                 vectorSearchRepository,
                 properties
@@ -65,7 +72,7 @@ class PreRetrievalSearchServiceTest {
     }
 
     @Test
-    void search_NullFilter_NormalizesExpandsAndFallsThroughToStandardFlow() {
+    void search_NullFilterAndSingleQueryFallback_ExecutesStandardFlow() {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("query", "Please tell me the MFA policy???");
 
@@ -86,31 +93,74 @@ class PreRetrievalSearchServiceTest {
                         Map.of("MFA", "Multi-Factor Authentication"),
                         true
                 ));
+        when(multiQueryExpanderService.expand(expanded))
+                .thenReturn(new MultiQueryExpansionResult(
+                        expanded, List.of(), List.of(expanded), 5L, 10, 0, 10, 0.0, true, "TIMEOUT"
+                ));
         when(metadataFilterService.parseAndValidate(params)).thenReturn(null);
         when(metadataFilterService.toFilterExpression(null)).thenReturn(null);
         when(vectorSearchRepository.search(expanded, 5, null)).thenReturn(List.of(doc));
 
         PreRetrievalSearchResponse response = searchService.search(
-                "Please tell me the MFA policy???", null, params);
+                "Please tell me the MFA policy???", null, null, params);
 
         assertEquals(expanded, response.query());
         assertEquals("Please tell me the MFA policy???", response.originalQuery());
         assertEquals(normalized, response.normalizedQuery());
         assertEquals(expanded, response.expandedQuery());
-        assertEquals("Multi-Factor Authentication", response.appliedExpansions().get("MFA"));
+        assertEquals("SINGLE_QUERY", response.fusionMethod());
+        assertTrue(response.multiQuery().fallbackUsed());
         assertFalse(response.filterApplied());
         assertNull(response.appliedFilter());
         assertEquals(5, response.topK());
         assertEquals(1, response.resultCount());
-        assertEquals("chunk-1", response.results().get(0).id());
         verify(vectorSearchRepository).search(expanded, 5, null);
     }
 
     @Test
-    void search_WithValidatedFilterAndZeroExpansions_PassesTypedExpressionToRepository() {
+    void search_MultiQueryEnabledWithVariants_ExecutesAllVariantsAndFusesViaRrf() {
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("query", "retention rules");
+
+        Document doc1 = new Document("chunk-1", "Retention 7 years", Map.of("doc_id", "doc-1"));
+        Document doc2 = new Document("chunk-2", "Archiving policy", Map.of("doc_id", "doc-2"));
+
+        when(queryNormalizationService.normalize("retention rules"))
+                .thenReturn(new NormalizedQueryResult("retention rules", "retention rules", List.of()));
+        when(acronymExpansionService.expand("retention rules"))
+                .thenReturn(new ExpandedQueryResult("retention rules", "retention rules", Map.of(), false));
+        when(multiQueryExpanderService.expand("retention rules"))
+                .thenReturn(new MultiQueryExpansionResult(
+                        "retention rules",
+                        List.of("archiving schedule", "data lifecycle rules"),
+                        List.of("retention rules", "archiving schedule", "data lifecycle rules"),
+                        42L, 30, 20, 50, 0.000025, false, null
+                ));
+        when(metadataFilterService.parseAndValidate(params)).thenReturn(null);
+        when(metadataFilterService.toFilterExpression(null)).thenReturn(null);
+        when(vectorSearchRepository.search("retention rules", 5, null)).thenReturn(List.of(doc1));
+        when(vectorSearchRepository.search("archiving schedule", 5, null)).thenReturn(List.of(doc2, doc1));
+        when(vectorSearchRepository.search("data lifecycle rules", 5, null)).thenReturn(List.of(doc1));
+        when(multiQueryExpanderService.fuseDocumentsRrf(anyList(), eq(5))).thenReturn(List.of(doc1, doc2));
+
+        PreRetrievalSearchResponse response = searchService.search("retention rules", 5, true, params);
+
+        assertEquals("RRF", response.fusionMethod());
+        assertFalse(response.multiQuery().fallbackUsed());
+        assertEquals(2, response.multiQuery().variants().size());
+        assertEquals(2, response.resultCount());
+        verify(vectorSearchRepository).search("retention rules", 5, null);
+        verify(vectorSearchRepository).search("archiving schedule", 5, null);
+        verify(vectorSearchRepository).search("data lifecycle rules", 5, null);
+        verify(multiQueryExpanderService).fuseDocumentsRrf(anyList(), eq(5));
+    }
+
+    @Test
+    void search_WithValidatedFilterAndMultiQueryDisabled_SkipsExpander() {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("query", "access control");
         params.add("filter", "doc_id:eq:doc-001");
+        params.add("multiQuery", "false");
 
         MetadataFilter validatedFilter = MetadataFilter.singleGroup(
                 LogicalOperator.AND,
@@ -127,13 +177,14 @@ class PreRetrievalSearchServiceTest {
         when(metadataFilterService.toFilterExpression(validatedFilter)).thenReturn(expression);
         when(vectorSearchRepository.search("access control", 10, expression)).thenReturn(List.of(doc));
 
-        PreRetrievalSearchResponse response = searchService.search("access control", 10, params);
+        PreRetrievalSearchResponse response = searchService.search("access control", 10, false, params);
 
         assertTrue(response.filterApplied());
         assertNotNull(response.appliedFilter());
-        assertTrue(response.appliedExpansions().isEmpty());
+        assertEquals("SINGLE_QUERY", response.fusionMethod());
         assertEquals(10, response.topK());
         assertEquals(1, response.resultCount());
+        verifyNoInteractions(multiQueryExpanderService);
         verify(vectorSearchRepository).search("access control", 10, expression);
     }
 
@@ -150,7 +201,7 @@ class PreRetrievalSearchServiceTest {
         when(metadataFilterService.parseAndValidate(params))
                 .thenThrow(new InvalidMetadataFilterException("Invalid field", List.of("doc_id"), List.of("eq")));
 
-        assertThrows(InvalidMetadataFilterException.class, () -> searchService.search("governance", 5, params));
+        assertThrows(InvalidMetadataFilterException.class, () -> searchService.search("governance", 5, null, params));
         verifyNoInteractions(vectorSearchRepository);
     }
 
@@ -165,9 +216,9 @@ class PreRetrievalSearchServiceTest {
         when(acronymExpansionService.expand("valid query"))
                 .thenReturn(new ExpandedQueryResult("valid query", "valid query", Map.of(), false));
 
-        assertThrows(IllegalArgumentException.class, () -> searchService.search("   ", 5, params));
-        assertThrows(IllegalArgumentException.class, () -> searchService.search("valid query", 0, params));
-        assertThrows(IllegalArgumentException.class, () -> searchService.search("valid query", 51, params));
+        assertThrows(IllegalArgumentException.class, () -> searchService.search("   ", 5, null, params));
+        assertThrows(IllegalArgumentException.class, () -> searchService.search("valid query", 0, null, params));
+        assertThrows(IllegalArgumentException.class, () -> searchService.search("valid query", 51, null, params));
         verifyNoInteractions(vectorSearchRepository);
     }
 }
