@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 @Service
@@ -44,52 +45,58 @@ public class PdfIngestionService {
         validatePdfInput(pdfBytes, sourceName);
 
         String docId = parserService.generateStableDocId(sourceName);
-        String checksum = parserService.computeChecksum(pdfBytes);
-        int version = properties.getDefaultVersion();
+        String newChecksum = parserService.computeChecksum(pdfBytes);
 
-        // Prevenire duplicate: daca acelasi doc_id cu acelasi checksum exista deja, sarim peste re-ingestie
-        if (vectorStoreRepository.existsByDocIdAndChecksum(docId, checksum)) {
+        Optional<String> existingChecksum = vectorStoreRepository.findChecksumByDocId(docId);
+
+        // 1. Fisier neschimbat -> idempotent re-ingest (SKIPPED)
+        if (existingChecksum.isPresent() && existingChecksum.get().equals(newChecksum)) {
             int existingChunks = vectorStoreRepository.countByDocId(docId);
-            log.info("Skipping duplicate ingestion for source='{}' (doc_id={}, checksum={})",
-                    sourceName, docId, checksum);
+            int currentVersion = Math.max(vectorStoreRepository.findMaxVersionByDocId(docId), properties.getDefaultVersion());
+            log.info("Skipping unchanged document source='{}' (doc_id={}, checksum={})",
+                    sourceName, docId, newChecksum);
             return new IngestionResponse(
-                    docId, sourceName, checksum, version, existingChunks,
+                    docId, sourceName, newChecksum, currentVersion, existingChunks,
                     properties.getEmbeddingModel(), "SKIPPED",
-                    "Document already ingested with identical checksum; no duplicates created."
+                    "Document unchanged (identical checksum); ingestion skipped."
             );
         }
 
-        List<PdfParserService.ParsedPage> pages = parserService.parsePages(pdfBytes, sourceName);
-        if (pages.isEmpty()) {
-            throw new IllegalArgumentException("No extractable text found in PDF: " + sourceName);
-        }
+        // 2. Parsare si chunking INAINTE de orice modificare in baza de date
+        boolean isUpdate = existingChecksum.isPresent();
+        int targetVersion = isUpdate
+                ? vectorStoreRepository.findMaxVersionByDocId(docId) + 1
+                : properties.getDefaultVersion();
 
-        List<Document> documentsToStore = new ArrayList<>();
-        int globalChunkIndex = 0;
+        List<Document> documentsToStore = buildDocumentChunks(pdfBytes, sourceName, docId, newChecksum, targetVersion);
 
-        for (PdfParserService.ParsedPage page : pages) {
-            List<String> pageChunks = chunkerService.chunk(page.text());
-            for (String chunkText : pageChunks) {
-                Map<String, Object> metadata = new LinkedHashMap<>();
-                metadata.put("doc_id", docId);
-                metadata.put("version", version);
-                metadata.put("source", sourceName);
-                metadata.put("page", page.pageNumber());
-                metadata.put("chunk_index", globalChunkIndex);
-                metadata.put("checksum", checksum);
-
-                documentsToStore.add(new Document(chunkText, metadata));
-                globalChunkIndex++;
+        // 3. Salvare initiala sau inlocuire atomica
+        if (isUpdate) {
+            try {
+                vectorStoreRepository.replaceByDocIdAtomically(docId, documentsToStore);
+            } catch (RuntimeException ex) {
+                log.error("Atomic update failed for source='{}' (doc_id={}); transaction rolled back and previous version remains intact: {}",
+                        sourceName, docId, ex.getMessage());
+                throw ex;
             }
+
+            log.info("Updated source='{}' -> doc_id={}, version={}, chunks={}, model={}",
+                    sourceName, docId, targetVersion, documentsToStore.size(), properties.getEmbeddingModel());
+
+            return new IngestionResponse(
+                    docId, sourceName, newChecksum, targetVersion, documentsToStore.size(),
+                    properties.getEmbeddingModel(), "UPDATED",
+                    "Document checksum changed; old chunks replaced atomically."
+            );
         }
 
         vectorStoreRepository.saveAll(documentsToStore);
 
-        log.info("Ingested source='{}' -> doc_id={}, chunks={}, model={}",
-                sourceName, docId, documentsToStore.size(), properties.getEmbeddingModel());
+        log.info("Ingested source='{}' -> doc_id={}, version={}, chunks={}, model={}",
+                sourceName, docId, targetVersion, documentsToStore.size(), properties.getEmbeddingModel());
 
         return new IngestionResponse(
-                docId, sourceName, checksum, version, documentsToStore.size(),
+                docId, sourceName, newChecksum, targetVersion, documentsToStore.size(),
                 properties.getEmbeddingModel(), "INGESTED",
                 "PDF ingested successfully."
         );
@@ -115,6 +122,7 @@ public class PdfIngestionService {
 
         List<IngestionResponse> results = new ArrayList<>();
         int ingested = 0;
+        int updated = 0;
         int skipped = 0;
         int failed = 0;
 
@@ -124,14 +132,14 @@ public class PdfIngestionService {
                 byte[] bytes = Files.readAllBytes(pdfFile);
                 IngestionResponse response = ingestPdf(bytes, relativeSource);
                 results.add(response);
-                if ("SKIPPED".equals(response.status())) {
-                    skipped++;
-                } else {
-                    ingested++;
+                switch (response.status()) {
+                    case "SKIPPED" -> skipped++;
+                    case "UPDATED" -> updated++;
+                    default -> ingested++;
                 }
             } catch (Exception ex) {
                 failed++;
-                log.error("Failed to ingest file '{}': {}", relativeSource, ex.getMessage());
+                log.error("Failed to ingest/update file '{}': {}", relativeSource, ex.getMessage());
                 results.add(new IngestionResponse(
                         parserService.generateStableDocId(relativeSource),
                         relativeSource,
@@ -145,10 +153,38 @@ public class PdfIngestionService {
             }
         }
 
-        log.info("Batch directory ingestion finished: found={}, ingested={}, skipped={}, failed={}",
-                pdfFiles.size(), ingested, skipped, failed);
+        log.info("Batch directory ingestion finished: found={}, ingested={}, updated={}, skipped={}, failed={}",
+                pdfFiles.size(), ingested, updated, skipped, failed);
 
-        return new BatchIngestionResponse(pdfFiles.size(), ingested, skipped, failed, results);
+        return new BatchIngestionResponse(pdfFiles.size(), ingested, updated, skipped, failed, results);
+    }
+
+    private List<Document> buildDocumentChunks(
+            byte[] pdfBytes, String sourceName, String docId, String checksum, int version) {
+        List<PdfParserService.ParsedPage> pages = parserService.parsePages(pdfBytes, sourceName);
+        if (pages.isEmpty()) {
+            throw new IllegalArgumentException("No extractable text found in PDF: " + sourceName);
+        }
+
+        List<Document> documentsToStore = new ArrayList<>();
+        int globalChunkIndex = 0;
+
+        for (PdfParserService.ParsedPage page : pages) {
+            List<String> pageChunks = chunkerService.chunk(page.text());
+            for (String chunkText : pageChunks) {
+                Map<String, Object> metadata = new LinkedHashMap<>();
+                metadata.put("doc_id", docId);
+                metadata.put("version", version);
+                metadata.put("source", sourceName);
+                metadata.put("page", page.pageNumber());
+                metadata.put("chunk_index", globalChunkIndex);
+                metadata.put("checksum", checksum);
+
+                documentsToStore.add(new Document(chunkText, metadata));
+                globalChunkIndex++;
+            }
+        }
+        return documentsToStore;
     }
 
     private void validatePdfInput(byte[] pdfBytes, String sourceName) {

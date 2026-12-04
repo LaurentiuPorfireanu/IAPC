@@ -6,6 +6,7 @@ import com.example.rag.ingest_static.service.PdfIngestionService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +26,21 @@ public class IngestionController {
 
     @PostMapping(value = "/pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<IngestionResponse> ingestPdf(@RequestParam("file") MultipartFile file) throws IOException {
+        return handlePdfUpload(file);
+    }
+
+    @PutMapping(value = "/pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<IngestionResponse> updatePdf(@RequestParam("file") MultipartFile file) throws IOException {
+        return handlePdfUpload(file);
+    }
+
+    @PostMapping("/directory")
+    public ResponseEntity<BatchIngestionResponse> ingestDirectory() {
+        BatchIngestionResponse response = pdfIngestionService.ingestFromConfiguredDirectory();
+        return ResponseEntity.ok(response);
+    }
+
+    private ResponseEntity<IngestionResponse> handlePdfUpload(MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded PDF file must not be empty");
         }
@@ -34,12 +50,6 @@ public class IngestionController {
         }
 
         IngestionResponse response = pdfIngestionService.ingestPdf(file.getBytes(), originalFilename);
-        return ResponseEntity.ok(response);
-    }
-
-    @PostMapping("/directory")
-    public ResponseEntity<BatchIngestionResponse> ingestDirectory() {
-        BatchIngestionResponse response = pdfIngestionService.ingestFromConfiguredDirectory();
         return ResponseEntity.ok(response);
     }
 }

@@ -6,8 +6,10 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class VectorStoreRepository {
@@ -40,6 +42,27 @@ public class VectorStoreRepository {
         return count != null && count > 0;
     }
 
+    public Optional<String> findChecksumByDocId(String docId) {
+        List<String> checksums = jdbcTemplate.queryForList(
+                "SELECT metadata->>'checksum' FROM vector_store WHERE metadata->>'doc_id' = ? LIMIT 1",
+                String.class,
+                docId
+        );
+        if (checksums.isEmpty() || checksums.get(0) == null) {
+            return Optional.empty();
+        }
+        return Optional.of(checksums.get(0));
+    }
+
+    public int findMaxVersionByDocId(String docId) {
+        Integer maxVersion = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX((metadata->>'version')::int), 0) FROM vector_store WHERE metadata->>'doc_id' = ?",
+                Integer.class,
+                docId
+        );
+        return maxVersion != null ? maxVersion : 0;
+    }
+
     public int countByDocId(String docId) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM vector_store WHERE metadata->>'doc_id' = ?",
@@ -47,5 +70,28 @@ public class VectorStoreRepository {
                 docId
         );
         return count != null ? count : 0;
+    }
+
+    /**
+     * Inlocuieste atomic toate chunk-urile unui doc_id intr-o singura tranzactie PostgreSQL.
+     * Daca vectorStore.add esueaza, tranzactia face rollback si chunk-urile vechi raman intacte.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int replaceByDocIdAtomically(String docId, List<Document> newDocuments) {
+        if (newDocuments == null || newDocuments.isEmpty()) {
+            throw new IllegalArgumentException("Replacement chunks must not be empty for doc_id: " + docId);
+        }
+
+        int deletedCount = jdbcTemplate.update(
+                "DELETE FROM vector_store WHERE metadata->>'doc_id' = ?",
+                docId
+        );
+        log.debug("Deleted {} old chunks for doc_id={} inside atomic transaction", deletedCount, docId);
+
+        vectorStore.add(newDocuments);
+        log.info("Atomically replaced doc_id={}: removed {} old chunks, inserted {} new chunks",
+                docId, deletedCount, newDocuments.size());
+
+        return deletedCount;
     }
 }
