@@ -79,4 +79,23 @@ class VectorStoreRepositoryTest {
         verify(jdbcTemplate, never()).update(anyString(), any(Object[].class));
         verify(vectorStore, never()).add(anyList());
     }
+
+    @Test
+    void deleteByDocId_executesDeleteQueryAndReturnsAffectedRows() {
+        when(jdbcTemplate.update(anyString(), eq("doc_99"))).thenReturn(4);
+
+        int deleted = repository.deleteByDocId("doc_99");
+
+        assertThat(deleted).isEqualTo(4);
+        verify(jdbcTemplate).update(anyString(), eq("doc_99"));
+    }
+
+    @Test
+    void countOrphanedVectors_returnsZeroWhenClean() {
+        when(jdbcTemplate.queryForObject(anyString(), eq(Integer.class))).thenReturn(0);
+
+        int orphans = repository.countOrphanedVectors();
+
+        assertThat(orphans).isZero();
+    }
 }

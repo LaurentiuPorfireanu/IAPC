@@ -94,4 +94,31 @@ public class VectorStoreRepository {
 
         return deletedCount;
     }
+
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteByDocId(String docId) {
+        int deletedCount = jdbcTemplate.update(
+                "DELETE FROM vector_store WHERE metadata->>'doc_id' = ?",
+                docId
+        );
+        log.info("Deleted {} chunks from vector_store for doc_id={}", deletedCount, docId);
+        return deletedCount;
+    }
+
+    /**
+     * Detecteaza vectori orfani/corupti: randuri fara doc_id valid in metadata sau fara vector de embedding.
+     */
+    public int countOrphanedVectors() {
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*) FROM vector_store
+                WHERE metadata IS NULL
+                   OR metadata->>'doc_id' IS NULL
+                   OR TRIM(metadata->>'doc_id') = ''
+                   OR embedding IS NULL
+                """,
+                Integer.class
+        );
+        return count != null ? count : 0;
+    }
 }

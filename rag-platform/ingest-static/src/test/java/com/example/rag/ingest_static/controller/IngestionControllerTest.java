@@ -1,6 +1,9 @@
 package com.example.rag.ingest_static.controller;
 
+import com.example.rag.ingest_static.dto.DeleteDocumentResponse;
 import com.example.rag.ingest_static.dto.IngestionResponse;
+import com.example.rag.ingest_static.dto.OrphanCheckResponse;
+import com.example.rag.ingest_static.service.DocumentDeletionService;
 import com.example.rag.ingest_static.service.PdfIngestionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +16,8 @@ import org.springframework.http.HttpMethod;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -27,6 +32,9 @@ class IngestionControllerTest {
 
     @MockitoBean
     private PdfIngestionService pdfIngestionService;
+
+    @MockitoBean
+    private DocumentDeletionService documentDeletionService;
 
     @Test
     void ingestPdfEndpoint_validPdf_returns200() throws Exception {
@@ -74,5 +82,48 @@ class IngestionControllerTest {
                 .andExpect(jsonPath("$.status").value("UPDATED"))
                 .andExpect(jsonPath("$.version").value(2))
                 .andExpect(jsonPath("$.chunksStored").value(6));
+    }
+
+    @Test
+    void deleteDocumentEndpoint_existingDoc_returns200Deleted() throws Exception {
+        when(documentDeletionService.deleteByDocId("doc_1234"))
+                .thenReturn(new DeleteDocumentResponse(
+                        "doc_1234", 5, 0, 0, "DELETED",
+                        "All chunks for doc_id 'doc_1234' were deleted and verified with zero leftovers."
+                ));
+
+        mockMvc.perform(delete("/api/v1/ingest/documents/doc_1234"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELETED"))
+                .andExpect(jsonPath("$.deletedChunks").value(5))
+                .andExpect(jsonPath("$.remainingChunks").value(0));
+    }
+
+    @Test
+    void deleteDocumentEndpoint_nonExistentDoc_returns200NotFoundSafely() throws Exception {
+        when(documentDeletionService.deleteByDocId("doc_missing"))
+                .thenReturn(new DeleteDocumentResponse(
+                        "doc_missing", 0, 0, 0, "NOT_FOUND",
+                        "No document found with doc_id 'doc_missing'. Nothing was deleted."
+                ));
+
+        mockMvc.perform(delete("/api/v1/ingest/documents/doc_missing"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.deletedChunks").value(0));
+    }
+
+    @Test
+    void checkOrphansEndpoint_cleanStore_returns200Clean() throws Exception {
+        when(documentDeletionService.checkOrphans("doc_1234"))
+                .thenReturn(new OrphanCheckResponse(
+                        "doc_1234", 0, 0, "CLEAN",
+                        "Zero leftover vectors for doc_id 'doc_1234' and zero global orphaned vectors."
+                ));
+
+        mockMvc.perform(get("/api/v1/ingest/orphans").param("docId", "doc_1234"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLEAN"))
+                .andExpect(jsonPath("$.globalOrphanedVectors").value(0));
     }
 }
