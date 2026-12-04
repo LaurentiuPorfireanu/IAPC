@@ -2,6 +2,7 @@ package com.example.rag.ingest_static.service;
 
 import com.example.rag.ingest_static.dto.DeleteDocumentResponse;
 import com.example.rag.ingest_static.dto.OrphanCheckResponse;
+import com.example.rag.ingest_static.repository.ManifestRepository;
 import com.example.rag.ingest_static.repository.VectorStoreRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,9 +14,13 @@ public class DocumentDeletionService {
     private static final Logger log = LoggerFactory.getLogger(DocumentDeletionService.class);
 
     private final VectorStoreRepository vectorStoreRepository;
+    private final ManifestRepository manifestRepository;
 
-    public DocumentDeletionService(VectorStoreRepository vectorStoreRepository) {
+    public DocumentDeletionService(
+            VectorStoreRepository vectorStoreRepository,
+            ManifestRepository manifestRepository) {
         this.vectorStoreRepository = vectorStoreRepository;
+        this.manifestRepository = manifestRepository;
     }
 
     public DeleteDocumentResponse deleteByDocId(String docId) {
@@ -23,6 +28,7 @@ public class DocumentDeletionService {
 
         int existingChunks = vectorStoreRepository.countByDocId(docId);
         if (existingChunks == 0) {
+            manifestRepository.deleteByDocId(docId);
             log.info("Delete requested for non-existent doc_id='{}'; no action taken", docId);
             return new DeleteDocumentResponse(
                     docId,
@@ -45,6 +51,8 @@ public class DocumentDeletionService {
                     "Deletion incomplete for doc_id '" + docId + "': " + remainingChunks + " leftover chunks detected."
             );
         }
+
+        manifestRepository.deleteByDocId(docId);
 
         log.info("Verified deletion for doc_id='{}': deleted={}, remaining=0, globalOrphans={}",
                 docId, deletedChunks, globalOrphans);

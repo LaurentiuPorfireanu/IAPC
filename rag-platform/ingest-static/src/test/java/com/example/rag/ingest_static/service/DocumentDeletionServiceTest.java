@@ -2,6 +2,7 @@ package com.example.rag.ingest_static.service;
 
 import com.example.rag.ingest_static.dto.DeleteDocumentResponse;
 import com.example.rag.ingest_static.dto.OrphanCheckResponse;
+import com.example.rag.ingest_static.repository.ManifestRepository;
 import com.example.rag.ingest_static.repository.VectorStoreRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,11 +20,14 @@ class DocumentDeletionServiceTest {
     @Mock
     private VectorStoreRepository vectorStoreRepository;
 
+    @Mock
+    private ManifestRepository manifestRepository;
+
     private DocumentDeletionService deletionService;
 
     @BeforeEach
     void setUp() {
-        deletionService = new DocumentDeletionService(vectorStoreRepository);
+        deletionService = new DocumentDeletionService(vectorStoreRepository, manifestRepository);
     }
 
     @Test
@@ -39,6 +43,8 @@ class DocumentDeletionServiceTest {
         assertThat(response.remainingChunks()).isZero();
         assertThat(response.orphanedVectorsDetected()).isZero();
         verify(vectorStoreRepository).deleteByDocId("doc_1234");
+
+        verify(manifestRepository).deleteByDocId("doc_1234");
     }
 
     @Test

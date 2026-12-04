@@ -2,6 +2,7 @@ package com.example.rag.ingest_static.service;
 
 import com.example.rag.ingest_static.config.IngestionProperties;
 import com.example.rag.ingest_static.dto.IngestionResponse;
+import com.example.rag.ingest_static.repository.ManifestRepository;
 import com.example.rag.ingest_static.repository.VectorStoreRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,12 @@ import org.springframework.ai.document.Document;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
+import com.example.rag.ingest_static.dto.ManifestEntry;
+import com.example.rag.ingest_static.dto.ReindexResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +38,9 @@ class PdfIngestionServiceTest {
     @Mock
     private VectorStoreRepository vectorStoreRepository;
 
+    @Mock
+    private ManifestRepository manifestRepository;
+
     private PdfIngestionService ingestionService;
 
     @BeforeEach
@@ -42,7 +52,8 @@ class PdfIngestionServiceTest {
         properties.setDefaultVersion(1);
 
         StructureAwareChunkerService chunkerService = new StructureAwareChunkerService(properties);
-        ingestionService = new PdfIngestionService(parserService, chunkerService, vectorStoreRepository, properties);
+        ingestionService = new PdfIngestionService(
+                parserService, chunkerService, vectorStoreRepository, manifestRepository, properties);
     }
 
     @Test
@@ -171,5 +182,39 @@ class PdfIngestionServiceTest {
         assertThatThrownBy(() -> ingestionService.ingestPdf("data".getBytes(), "notes.txt"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Only .pdf files are supported");
+    }
+
+    @Test
+    void reindexFromConfiguredDirectory_differentEmbeddingModel_reindexesEvenUnchangedFiles(@TempDir Path tempDir) throws Exception {
+        Path samplePdf = tempDir.resolve("sample.pdf");
+        byte[] content = "sample-pdf-bytes".getBytes();
+        Files.write(samplePdf, content);
+
+        IngestionProperties props = new IngestionProperties();
+        props.setResourcesPath(tempDir.toString());
+        props.setEmbeddingModel("text-embedding-3-small");
+        props.setChunkSize(200);
+        props.setChunkOverlap(40);
+
+        PdfIngestionService localService = new PdfIngestionService(
+                parserService, new StructureAwareChunkerService(props), vectorStoreRepository, manifestRepository, props);
+
+        when(parserService.generateStableDocId("sample.pdf")).thenReturn("doc_sample");
+        when(parserService.computeChecksum(content)).thenReturn("same_checksum");
+        when(vectorStoreRepository.findChecksumByDocId("doc_sample")).thenReturn(Optional.of("same_checksum"));
+        when(vectorStoreRepository.findMaxVersionByDocId("doc_sample")).thenReturn(1);
+        when(parserService.parsePages(content, "sample.pdf")).thenReturn(List.of(
+                new PdfParserService.ParsedPage(1, "Sample text for re-indexing with new model.")
+        ));
+        when(vectorStoreRepository.replaceByDocIdAtomically(eq("doc_sample"), anyList())).thenReturn(1);
+
+        ReindexResponse response = localService.reindexFromConfiguredDirectory("text-embedding-3-large");
+
+        assertThat(response.embeddingModel()).isEqualTo("text-embedding-3-large");
+        assertThat(response.reindexedCount()).isEqualTo(1);
+        assertThat(response.failedCount()).isZero();
+        assertThat(response.results().get(0).status()).isEqualTo("REINDEXED");
+        verify(vectorStoreRepository).replaceByDocIdAtomically(eq("doc_sample"), anyList());
+        verify(manifestRepository).upsert(any(ManifestEntry.class));
     }
 }

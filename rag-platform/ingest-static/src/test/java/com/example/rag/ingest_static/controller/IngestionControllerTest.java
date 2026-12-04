@@ -4,6 +4,7 @@ import com.example.rag.ingest_static.dto.DeleteDocumentResponse;
 import com.example.rag.ingest_static.dto.IngestionResponse;
 import com.example.rag.ingest_static.dto.OrphanCheckResponse;
 import com.example.rag.ingest_static.service.DocumentDeletionService;
+import com.example.rag.ingest_static.service.ManifestService;
 import com.example.rag.ingest_static.service.PdfIngestionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +13,15 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.HttpMethod;
+import com.example.rag.ingest_static.dto.ManifestEntry;
+import com.example.rag.ingest_static.dto.ReconciliationResponse;
+import com.example.rag.ingest_static.dto.ReindexResponse;
+import com.example.rag.ingest_static.service.ManifestService;
 
+import java.time.Instant;
+import java.util.List;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -35,6 +44,9 @@ class IngestionControllerTest {
 
     @MockitoBean
     private DocumentDeletionService documentDeletionService;
+
+    @MockitoBean
+    private ManifestService manifestService;
 
     @Test
     void ingestPdfEndpoint_validPdf_returns200() throws Exception {
@@ -125,5 +137,42 @@ class IngestionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CLEAN"))
                 .andExpect(jsonPath("$.globalOrphanedVectors").value(0));
+    }
+
+    @Test
+    void getManifestEndpoint_returnsRecordedEntries() throws Exception {
+        when(manifestService.getAllEntries()).thenReturn(List.of(
+                new ManifestEntry("doc_1", "guide.pdf", "hash1", 1, Instant.now(), "text-embedding-3-small", 4)
+        ));
+
+        mockMvc.perform(get("/api/v1/ingest/manifest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].docId").value("doc_1"))
+                .andExpect(jsonPath("$[0].embeddingModel").value("text-embedding-3-small"))
+                .andExpect(jsonPath("$[0].chunkCount").value(4));
+    }
+
+    @Test
+    void reconcileManifestEndpoint_zeroDrift_returns200ZeroDrift() throws Exception {
+        when(manifestService.reconcile()).thenReturn(
+                new ReconciliationResponse("ZERO_DRIFT", 2, 2, 0, List.of(), Instant.now())
+        );
+
+        mockMvc.perform(get("/api/v1/ingest/manifest/reconcile"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ZERO_DRIFT"))
+                .andExpect(jsonPath("$.driftCount").value(0));
+    }
+
+    @Test
+    void reindexEndpoint_withTargetModel_returns200Reindexed() throws Exception {
+        when(pdfIngestionService.reindexFromConfiguredDirectory("text-embedding-3-large")).thenReturn(
+                new ReindexResponse("text-embedding-3-large", 1, 1, 0, List.of(), Instant.now())
+        );
+
+        mockMvc.perform(post("/api/v1/ingest/reindex").param("embeddingModel", "text-embedding-3-large"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.embeddingModel").value("text-embedding-3-large"))
+                .andExpect(jsonPath("$.reindexedCount").value(1));
     }
 }

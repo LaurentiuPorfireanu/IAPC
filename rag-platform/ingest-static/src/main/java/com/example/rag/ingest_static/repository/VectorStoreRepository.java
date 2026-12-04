@@ -121,4 +121,27 @@ public class VectorStoreRepository {
         );
         return count != null ? count : 0;
     }
+
+    public record VectorDocSummary(String docId, int chunkCount, String checksum, int version) {
+    }
+
+    public List<VectorDocSummary> findAllDocumentSummaries() {
+        return jdbcTemplate.query(
+                """
+                SELECT metadata->>'doc_id' AS doc_id,
+                       COUNT(*) AS chunk_count,
+                       MAX(metadata->>'checksum') AS checksum,
+                       COALESCE(MAX((metadata->>'version')::int), 0) AS version
+                FROM vector_store
+                WHERE metadata->>'doc_id' IS NOT NULL
+                GROUP BY metadata->>'doc_id'
+                """,
+                (rs, rowNum) -> new VectorDocSummary(
+                        rs.getString("doc_id"),
+                        rs.getInt("chunk_count"),
+                        rs.getString("checksum"),
+                        rs.getInt("version")
+                )
+        );
+    }
 }

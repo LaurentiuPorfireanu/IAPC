@@ -3,8 +3,12 @@ package com.example.rag.ingest_static.controller;
 import com.example.rag.ingest_static.dto.BatchIngestionResponse;
 import com.example.rag.ingest_static.dto.DeleteDocumentResponse;
 import com.example.rag.ingest_static.dto.IngestionResponse;
+import com.example.rag.ingest_static.dto.ManifestEntry;
 import com.example.rag.ingest_static.dto.OrphanCheckResponse;
+import com.example.rag.ingest_static.dto.ReconciliationResponse;
+import com.example.rag.ingest_static.dto.ReindexResponse;
 import com.example.rag.ingest_static.service.DocumentDeletionService;
+import com.example.rag.ingest_static.service.ManifestService;
 import com.example.rag.ingest_static.service.PdfIngestionService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/ingest")
@@ -26,12 +31,15 @@ public class IngestionController {
 
     private final PdfIngestionService pdfIngestionService;
     private final DocumentDeletionService documentDeletionService;
+    private final ManifestService manifestService;
 
     public IngestionController(
             PdfIngestionService pdfIngestionService,
-            DocumentDeletionService documentDeletionService) {
+            DocumentDeletionService documentDeletionService,
+            ManifestService manifestService) {
         this.pdfIngestionService = pdfIngestionService;
         this.documentDeletionService = documentDeletionService;
+        this.manifestService = manifestService;
     }
 
     @PostMapping(value = "/pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -61,6 +69,22 @@ public class IngestionController {
             @RequestParam(value = "docId", required = false) String docId) {
         OrphanCheckResponse response = documentDeletionService.checkOrphans(docId);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/manifest")
+    public ResponseEntity<List<ManifestEntry>> getManifest() {
+        return ResponseEntity.ok(manifestService.getAllEntries());
+    }
+
+    @GetMapping("/manifest/reconcile")
+    public ResponseEntity<ReconciliationResponse> reconcileManifest() {
+        return ResponseEntity.ok(manifestService.reconcile());
+    }
+
+    @PostMapping("/reindex")
+    public ResponseEntity<ReindexResponse> reindexAll(
+            @RequestParam(value = "embeddingModel", required = false) String embeddingModel) {
+        return ResponseEntity.ok(pdfIngestionService.reindexFromConfiguredDirectory(embeddingModel));
     }
 
     private ResponseEntity<IngestionResponse> handlePdfUpload(MultipartFile file) throws IOException {
