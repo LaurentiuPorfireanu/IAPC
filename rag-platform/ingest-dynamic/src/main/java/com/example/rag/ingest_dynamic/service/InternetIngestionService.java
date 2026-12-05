@@ -167,11 +167,19 @@ public class InternetIngestionService {
     }
 
     private String resolveVersion(String docId, String requestedVersion) {
-        if (requestedVersion != null && !requestedVersion.isBlank()) {
-            return requestedVersion.trim();
+        if (requestedVersion == null || requestedVersion.isBlank()) {
+            int nextVersionNumber = versionRepository.countDistinctVersions(docId) + 1;
+            return String.valueOf(nextVersionNumber);
         }
-        int nextVersionNumber = versionRepository.countDistinctVersions(docId) + 1;
-        return "v" + nextVersionNumber;
+        String normalized = requestedVersion.trim();
+        if (normalized.startsWith("v") || normalized.startsWith("V")) {
+            normalized = normalized.substring(1);
+        }
+        if (!normalized.matches("\\d+")) {
+            throw new IllegalArgumentException(
+                    "Version must be numeric (e.g., '1', '2', or 'v1'): " + requestedVersion);
+        }
+        return normalized;
     }
 
     private List<Document> fetchWebPage(String url) throws IOException, InterruptedException {

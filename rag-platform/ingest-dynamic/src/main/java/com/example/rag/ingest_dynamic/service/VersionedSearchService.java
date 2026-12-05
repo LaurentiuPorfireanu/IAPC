@@ -32,8 +32,9 @@ public class VersionedSearchService {
             throw new IllegalArgumentException("topK must be greater than 0");
         }
 
-        Filter.Expression filter = buildVersionFilter(docId, version);
-        String effectiveVersionLabel = (version != null && !version.isBlank()) ? version.trim() : "latest";
+        String normalizedVersion = normalizeVersion(version);
+        Filter.Expression filter = buildVersionFilter(docId, normalizedVersion);
+        String effectiveVersionLabel = normalizedVersion != null ? normalizedVersion : "latest";
 
         log.info("Executing versioned search [query='{}', docId={}, version={}, topK={}]",
                 query, docId, effectiveVersionLabel, topK);
@@ -52,16 +53,27 @@ public class VersionedSearchService {
         return new VersionedSearchResult(query, effectiveVersionLabel, hits.size(), hits);
     }
 
-    private Filter.Expression buildVersionFilter(String docId, String version) {
+    private Filter.Expression buildVersionFilter(String docId, String normalizedVersion) {
         FilterExpressionBuilder b = new FilterExpressionBuilder();
 
-        FilterExpressionBuilder.Op versionOp = (version != null && !version.isBlank())
-                ? b.eq("version", version.trim())
+        FilterExpressionBuilder.Op versionOp = (normalizedVersion != null)
+                ? b.eq("version", normalizedVersion)
                 : b.eq("is_latest", true);
 
         if (docId != null && !docId.isBlank()) {
             return b.and(b.eq("doc_id", docId.trim()), versionOp).build();
         }
         return versionOp.build();
+    }
+
+    private String normalizeVersion(String version) {
+        if (version == null || version.isBlank()) {
+            return null;
+        }
+        String trimmed = version.trim();
+        if (trimmed.startsWith("v") || trimmed.startsWith("V")) {
+            trimmed = trimmed.substring(1);
+        }
+        return trimmed;
     }
 }

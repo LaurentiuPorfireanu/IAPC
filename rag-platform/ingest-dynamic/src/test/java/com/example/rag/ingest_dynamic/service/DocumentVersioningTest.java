@@ -155,62 +155,79 @@ class DocumentVersioningTest {
     void twoVersionsOfSameDocument_DefaultReturnsLatestAndExplicitReturnsOlder() {
         String docId = "guideline-protocol-1";
 
-        // 1. Ingest v1
+        // 1. Ingest version 1 (also verifies legacy "v1" prefix normalizes to numeric "1")
         BatchIngestResult v1Result = ingestionService.ingestBatch(new InternetIngestRequest(List.of(
                 new SourceItem(baseUrl + "/doc-v1.md", SourceType.REPO_DOC, docId, "unit-a", "v1")
         )));
         assertEquals(1, v1Result.succeeded());
 
-        // 2. Ingest v2 for the same doc_id
+        // 2. Ingest version 2 for the same doc_id
         BatchIngestResult v2Result = ingestionService.ingestBatch(new InternetIngestRequest(List.of(
-                new SourceItem(baseUrl + "/doc-v2.md", SourceType.REPO_DOC, docId, "unit-a", "v2")
+                new SourceItem(baseUrl + "/doc-v2.md", SourceType.REPO_DOC, docId, "unit-a", "2")
         )));
         assertEquals(1, v2Result.succeeded());
 
-        // Verify old v1 chunks stay in the store with is_latest=false and valid_from intact
+        // Verify old version 1 chunks stay in the store with is_latest=false and valid_from intact
         List<Document> v1Stored = inMemoryStore.stream()
-                .filter(d -> "v1".equals(d.getMetadata().get("version")))
+                .filter(d -> "1".equals(d.getMetadata().get("version")))
                 .toList();
         assertFalse(v1Stored.isEmpty());
         assertEquals(false, v1Stored.get(0).getMetadata().get("is_latest"));
         assertNotNull(v1Stored.get(0).getMetadata().get("valid_from"));
 
-        // Verify v2 chunks are marked is_latest=true with valid_from
+        // Verify version 2 chunks are marked is_latest=true with valid_from
         List<Document> v2Stored = inMemoryStore.stream()
-                .filter(d -> "v2".equals(d.getMetadata().get("version")))
+                .filter(d -> "2".equals(d.getMetadata().get("version")))
                 .toList();
         assertFalse(v2Stored.isEmpty());
         assertEquals(true, v2Stored.get(0).getMetadata().get("is_latest"));
         assertNotNull(v2Stored.get(0).getMetadata().get("valid_from"));
 
-        // 3. Default query (no version parameter) returns ONLY the latest version (v2)
+        // 3. Default query (no version parameter) returns ONLY the latest version ("2")
         VersionedSearchResult defaultSearch = searchService.search("procedure", docId, null, 5);
         assertEquals("latest", defaultSearch.requestedVersion());
         assertEquals(1, defaultSearch.totalHits());
         assertTrue(defaultSearch.hits().get(0).content().contains("version two"));
-        assertEquals("v2", defaultSearch.hits().get(0).metadata().get("version"));
+        assertEquals("2", defaultSearch.hits().get(0).metadata().get("version"));
 
-        // 4. Explicit version query (version="v1") returns the older content
-        VersionedSearchResult explicitV1Search = searchService.search("procedure", docId, "v1", 5);
-        assertEquals("v1", explicitV1Search.requestedVersion());
+        // 4. Explicit version query (version="1" or "v1") returns the older content
+        VersionedSearchResult explicitV1Search = searchService.search("procedure", docId, "1", 5);
+        assertEquals("1", explicitV1Search.requestedVersion());
         assertEquals(1, explicitV1Search.totalHits());
         assertTrue(explicitV1Search.hits().get(0).content().contains("version one"));
-        assertEquals("v1", explicitV1Search.hits().get(0).metadata().get("version"));
+        assertEquals("1", explicitV1Search.hits().get(0).metadata().get("version"));
+
+        VersionedSearchResult prefixedV1Search = searchService.search("procedure", docId, "v1", 5);
+        assertEquals("1", prefixedV1Search.requestedVersion());
+        assertEquals(1, prefixedV1Search.totalHits());
     }
 
     @Test
     void duplicateVersion_IsRejectedWithoutCorruptingExistingChunks() {
         String docId = "guideline-protocol-dup";
-        SourceItem v1 = new SourceItem(baseUrl + "/doc-v1.md", SourceType.REPO_DOC, docId, "unit-a", "v1");
+        SourceItem v1 = new SourceItem(baseUrl + "/doc-v1.md", SourceType.REPO_DOC, docId, "unit-a", "1");
+        SourceItem duplicateV1 = new SourceItem(baseUrl + "/doc-v1.md", SourceType.REPO_DOC, docId, "unit-a", "v1");
 
         BatchIngestResult first = ingestionService.ingestBatch(new InternetIngestRequest(List.of(v1)));
-        BatchIngestResult duplicate = ingestionService.ingestBatch(new InternetIngestRequest(List.of(v1)));
+        BatchIngestResult duplicate = ingestionService.ingestBatch(new InternetIngestRequest(List.of(duplicateV1)));
 
         assertEquals(1, first.succeeded());
         assertEquals(0, duplicate.succeeded());
         assertEquals(1, duplicate.failed());
         assertTrue(duplicate.outcomes().get(0).message().contains("already exists"));
         assertEquals(true, inMemoryStore.get(0).getMetadata().get("is_latest"));
+    }
+
+    @Test
+    void nonNumericVersion_IsRejected() {
+        String docId = "guideline-protocol-invalid";
+        SourceItem invalid = new SourceItem(baseUrl + "/doc-v1.md", SourceType.REPO_DOC, docId, "unit-a", "alpha");
+
+        BatchIngestResult result = ingestionService.ingestBatch(new InternetIngestRequest(List.of(invalid)));
+
+        assertEquals(0, result.succeeded());
+        assertEquals(1, result.failed());
+        assertTrue(result.outcomes().get(0).message().contains("numeric"));
     }
 
     @Test
@@ -244,4 +261,5 @@ class DocumentVersioningTest {
             default -> true;
         };
     }
+
 }
