@@ -31,6 +31,9 @@ services:
       context: .
       args:
         MODULE: api-gateway
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     ports:
       - "8080:8080"
     depends_on:
@@ -42,7 +45,24 @@ services:
       context: .
       args:
         MODULE: ingest-static
+    volumes:
+      - ./resources:/app/resources
     environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://pgvector:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:11434/v1
+      LLM_BASE_URL: http://host.docker.internal:11434/v1
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      LLM_API_KEY: ollama
+      APP_EMBEDDING_MODEL: nomic-embed-text:latest
+      EMBEDDING_MODEL: nomic-embed-text:latest
+      OLLAMA_EMBEDDING_MODEL: nomic-embed-text:latest
+      SPRING_AI_VECTORSTORE_PGVECTOR_DIMENSIONS: "768"
+      EMBEDDING_DIMENSIONS: "768"
       SPRING_AI_VECTORSTORE_PGVECTOR_INITIALIZE_SCHEMA: "true"
     depends_on:
       eureka-server:
@@ -58,8 +78,30 @@ services:
       context: .
       args:
         MODULE: ingest-dynamic
+    volumes:
+      - ./resources:/app/resources
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://pgvector:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:11434/v1
+      LLM_BASE_URL: http://host.docker.internal:11434/v1
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      LLM_API_KEY: ollama
+      OLLAMA_CHAT_MODEL: llama3.2:1b
+      APP_EMBEDDING_MODEL: nomic-embed-text:latest
+      EMBEDDING_MODEL: nomic-embed-text:latest
+      OLLAMA_EMBEDDING_MODEL: nomic-embed-text:latest
+      SPRING_AI_VECTORSTORE_PGVECTOR_DIMENSIONS: "768"
+      EMBEDDING_DIMENSIONS: "768"
+      SPRING_AI_VECTORSTORE_PGVECTOR_INITIALIZE_SCHEMA: "false"
     depends_on:
-      ingest-static:
+      eureka-server:
+        condition: service_healthy
+      pgvector:
         condition: service_healthy
 
   retrieval-pre:
@@ -67,8 +109,28 @@ services:
       context: .
       args:
         MODULE: retrieval-pre
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://pgvector:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:11434/v1
+      LLM_BASE_URL: http://host.docker.internal:11434/v1
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      LLM_API_KEY: ollama
+      OLLAMA_CHAT_MODEL: llama3.2:1b
+      APP_EMBEDDING_MODEL: nomic-embed-text:latest
+      EMBEDDING_MODEL: nomic-embed-text:latest
+      OLLAMA_EMBEDDING_MODEL: nomic-embed-text:latest
+      SPRING_AI_VECTORSTORE_PGVECTOR_DIMENSIONS: "768"
+      EMBEDDING_DIMENSIONS: "768"
+      SPRING_AI_VECTORSTORE_PGVECTOR_INITIALIZE_SCHEMA: "false"
     depends_on:
-      ingest-static:
+      eureka-server:
+        condition: service_healthy
+      pgvector:
         condition: service_healthy
 
   retrieval-post:
@@ -76,6 +138,27 @@ services:
       context: .
       args:
         MODULE: retrieval-post
+    environment:
+      SERVER_PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://pgvector:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      SPRING_AI_OPENAI_BASE_URL: http://host.docker.internal:11434/v1
+      LLM_BASE_URL: http://host.docker.internal:11434/v1
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      LLM_API_KEY: ollama
+      APP_RERANK_MODEL: llama3.2:1b
+      APP_RAG_CHAT_MODEL: llama3.2:1b
+      APP_EMBEDDING_MODEL: nomic-embed-text:latest
+      EMBEDDING_MODEL: nomic-embed-text:latest
+      OLLAMA_EMBEDDING_MODEL: nomic-embed-text:latest
+      SPRING_AI_VECTORSTORE_PGVECTOR_DIMENSIONS: "768"
+      EMBEDDING_DIMENSIONS: "768"
+      SPRING_AI_VECTORSTORE_PGVECTOR_INITIALIZE_SCHEMA: "false"
     depends_on:
-      ingest-static:
+      eureka-server:
+        condition: service_healthy
+      pgvector:
         condition: service_healthy
