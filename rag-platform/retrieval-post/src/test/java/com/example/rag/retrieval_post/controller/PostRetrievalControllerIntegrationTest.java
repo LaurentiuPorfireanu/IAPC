@@ -377,4 +377,24 @@ class PostRetrievalControllerIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
     }
+
+    @Test
+    void evalRunEndpoint_ReturnsMetricsReportAndValidatesTopK() throws Exception {
+        when(rerankerClient.modelVersion()).thenReturn("gemma3:1b@sha256:97558784bdc9");
+        when(rerankerClient.scoreRelevance(anyString(), anyString())).thenReturn(0.8);
+        when(groundedAnswerGenerator.modelName()).thenReturn("gemma3:1b");
+        when(groundedAnswerGenerator.generateAnswer(anyString(), anyString()))
+                .thenReturn("Grounded answer [Source: tecar-device-manual.pdf | Version: 1.0 | Page: 4].");
+
+        mockMvc.perform(get("/api/v1/retrieve/post/eval/run").param("topK", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalQuestions").value(32))
+                .andExpect(jsonPath("$.answerableQuestions").value(22))
+                .andExpect(jsonPath("$.unanswerableQuestions").value(10))
+                .andExpect(jsonPath("$.unanswerableRefusalRate").value(1.0));
+
+        mockMvc.perform(post("/api/v1/retrieve/post/eval/run").param("topK", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("BAD_REQUEST"));
+    }
 }

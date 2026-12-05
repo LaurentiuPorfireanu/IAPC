@@ -12,17 +12,21 @@ Expands reranked hits by fetching adjacent chunks (`chunk_index - windowBefore` 
 
 Formats every context block with a standardized citation header (`[Source: <source> | Version: <version> | Page: <page>]`), enforces an empirically justified similarity threshold (`0.65`) that returns `"I don't know."` without invoking the generator on out-of-scope queries, and injects a configurable grounded prompt (`app.rag.system-prompt`) instructing `gemma3:1b` to answer strictly from the provided context and cite sources.
 
+## Task 4: Evaluation Harness & Pre-Merge Regression Gate
+
+Evaluates the full post-retrieval pipeline over a **32-item golden Q&A set** (`src/main/resources/eval/golden-set.json`: 22 clinic pairs across post-op ACL protocols, TECAR manuals, and Ministry of Health regulations + 10 unanswerable questions), reporting **`Recall@k`**, **`MRR`**, **`Faithfulness`**, **citation rate**, and **unanswerable refusal rate**, enforcing automated pre-merge regression gates, and saving a committed baseline report at `eval/baseline-report.json`.
+
 ---
 
 ## Architecture (Layered)
 
 | Package | Responsibility |
 | --- | --- |
-| `controller/` | REST endpoints under `/api/v1/retrieve/post/**` and `GlobalExceptionHandler` (`400 Bad Request` / `500`). No business logic or DB access. |
-| `service/` | `PostRetrievalService` (validation + orchestration), `RerankerService` (scoring, deterministic sorting, latency tracking, timeout & fallback), `OllamaLlmRerankerClient` (Spring AI `ChatClient` integration), `NeighborStitchingService` (adjacent chunk merging by `chunk_index`, overlap deduplication, document boundary guards, token budget enforcement), `GroundingService` & `OllamaGroundedAnswerGenerator` (citation headers, similarity-threshold `"I don't know."` refusal, grounded LLM generation), `RerankEvaluationService` (MRR & Recall@k metrics). |
+| `controller/` | REST endpoints under `/api/v1/retrieve/post/**` (including `/eval/run`) and `GlobalExceptionHandler` (`400 Bad Request` / `500`). No business logic or DB access. |
+| `service/` | `PostRetrievalService` (validation + orchestration), `RerankerService` (scoring, latency tracking, timeout & fallback), `OllamaLlmRerankerClient`, `NeighborStitchingService` (adjacent merging by `chunk_index`, overlap deduplication, document boundaries, token budget), `GroundingService` & `OllamaGroundedAnswerGenerator` (citation headers, threshold `"I don't know."` fallback), `FaithfulnessEvaluator` (groundedness + citation check), `EvaluationHarnessService` & `RerankEvaluationService` (`MRR`, `Recall@k`, regression gates, baseline report export). |
 | `repository/` | `VectorRetrievalRepository` wrapping Spring AI `VectorStore` (`pgvector`, `initialize-schema=false`) and parameterized `JdbcTemplate` neighbor queries by `doc_id`, `version`, and `chunk_index`. |
-| `dto/` | Immutable Java `record`s (`Rerank*`, `Stitch*`, `NeighborChunkDto`, `StitchedBlockDto`, `CitationDto`, `FormattedContextBlockDto`, `GroundedAnswerRequest`, `DirectGroundRequest`, `GroundedAnswerResponse`, `ApiErrorResponse`). |
-| `config/` | `RerankProperties` (`app.rerank`), `StitchingProperties` (`app.stitching`), `GroundingProperties` (`app.rag`), and `RetrievalPostConfig`. |
+| `dto/` | Immutable Java `record`s (`Rerank*`, `Stitch*`, `NeighborChunkDto`, `StitchedBlockDto`, `CitationDto`, `FormattedContextBlockDto`, `GroundedAnswer*`, `GoldenQaItemDto`, `EvaluationCaseResultDto`, `EvaluationReportDto`, `ApiErrorResponse`). |
+| `config/` | `RerankProperties` (`app.rerank`), `StitchingProperties` (`app.stitching`), `GroundingProperties` (`app.rag`), `EvaluationProperties` (`app.eval`), and `RetrievalPostConfig`. |
 
 All prompts and model settings are externalized in `src/main/resources/application.properties` — no domain-specific terminology is hardcoded in Java code or tests.
 
@@ -192,6 +196,40 @@ All prompts and model settings are externalized in `src/main/resources/applicati
   ]
 }
 ```
+
+### 7. Evaluation Harness Endpoint (Task 4)
+- `GET /api/v1/retrieve/post/eval/run?topK=2`
+- `POST /api/v1/retrieve/post/eval/run?topK=2`
+
+---
+
+## Evaluation Harness Baseline Report & Pre-Merge Regression Gate (Task 4)
+
+Committed baseline report: [`eval/baseline-report.json`](eval/baseline-report.json) (32 Q&A pairs: 22 answerable clinic queries + 10 unanswerable queries, `topK = 2`):
+
+| Metric | Baseline (No Rerank) | Full Pipeline | Regression Gate | Status |
+| --- | ---: | ---: | ---: | --- |
+| **Total Q&A Pairs** | `32` (`22` + `10` unanswerable) | `32` | `>= 30` | PASS |
+| **MRR** | `0.0000` | **`0.9773`** | `>= 0.7000` | PASS |
+| **Recall@2** | `0.0000` | **`1.0000`** | `>= 0.8000` | PASS |
+| **Avg Faithfulness** | — | **`1.0000`** | `>= 0.8000` | PASS |
+| **Citation Rate** | — | **`1.0000`** | `100%` | PASS |
+| **Unanswerable Refusal Rate** | — | **`1.0000`** (`10 / 10`) | `>= 1.0000` | PASS |
+
+### One-Command Regression Run (Required Before Every Merge)
+- **Git Bash (MINGW64):**
+  ```bash
+  ./retrieval-post/run-eval-regression.sh
+  ```
+  Or directly via Maven:
+  ```bash
+  mvn -f retrieval-post/pom.xml test -Dtest=EvaluationRegressionTest
+  ```
+- **Regenerate committed baseline report:**
+  ```bash
+  ./retrieval-post/run-eval-regression.sh --write-report
+  ```
+  *(PowerShell: `mvn -f retrieval-post/pom.xml test "-Dtest=EvaluationRegressionTest" "-Deval.write.baseline=true"`)*
 
 ---
 

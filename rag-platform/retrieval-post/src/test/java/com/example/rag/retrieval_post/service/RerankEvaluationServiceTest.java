@@ -50,7 +50,10 @@ class RerankEvaluationServiceTest {
 
         RerankEvaluationService.EvaluationSummary summary = evaluationService.evaluate(goldenCases, 2);
 
-        assertEquals(goldenCases.size(), summary.totalQueries());
+        long expectedAnswerableCount = goldenCases.stream()
+                .filter(c -> c.expectedDocIds() != null && !c.expectedDocIds().isEmpty())
+                .count();
+        assertEquals(expectedAnswerableCount, summary.totalQueries());
         assertEquals(0, summary.fallbackCount());
         assertTrue(summary.rerankedMrr() > summary.baselineMrr(),
                 "Expected reranked MRR (" + summary.rerankedMrr() + ") > baseline MRR (" + summary.baselineMrr() + ")");

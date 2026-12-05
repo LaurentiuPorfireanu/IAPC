@@ -2,6 +2,7 @@ package com.example.rag.retrieval_post.service;
 
 import com.example.rag.retrieval_post.dto.RankedChunkDto;
 import com.example.rag.retrieval_post.dto.RerankCandidateDto;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -23,14 +24,21 @@ public class RerankEvaluationService {
             return new EvaluationSummary(0, topK, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 0);
         }
 
+        List<EvalCase> answerableCases = cases.stream()
+                .filter(c -> c != null && c.expectedDocIds() != null && !c.expectedDocIds().isEmpty())
+                .toList();
+        if (answerableCases.isEmpty()) {
+            return new EvaluationSummary(0, topK, 0.0, 0.0, 0.0, 0.0, 0.0, 0L, 0);
+        }
+
         double baselineMrrSum = 0.0;
         double rerankedMrrSum = 0.0;
         double baselineRecallSum = 0.0;
         double rerankedRecallSum = 0.0;
         int fallbackCount = 0;
-        List<Long> latencies = new ArrayList<>(cases.size());
+        List<Long> latencies = new ArrayList<>(answerableCases.size());
 
-        for (EvalCase evalCase : cases) {
+        for (EvalCase evalCase : answerableCases) {
             RerankerService.RerankOutcome baseline =
                     rerankerService.rerank(evalCase.query(), evalCase.candidates(), topK, false);
             RerankerService.RerankOutcome reranked =
@@ -46,7 +54,7 @@ public class RerankEvaluationService {
             }
         }
 
-        int n = cases.size();
+        int n = answerableCases.size();
         double avgLatencyMs = latencies.stream().mapToLong(Long::longValue).average().orElse(0.0);
         Collections.sort(latencies);
         long p95LatencyMs = latencies.get(Math.min(n - 1, (int) Math.ceil(0.95 * n) - 1));
@@ -96,6 +104,7 @@ public class RerankEvaluationService {
         return chunk.id();
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record EvalCase(
             String query,
             Set<String> expectedDocIds,

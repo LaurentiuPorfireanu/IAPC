@@ -3,12 +3,14 @@ package com.example.rag.retrieval_post.controller;
 import com.example.rag.retrieval_post.dto.DirectGroundRequest;
 import com.example.rag.retrieval_post.dto.DirectRerankRequest;
 import com.example.rag.retrieval_post.dto.DirectStitchRequest;
+import com.example.rag.retrieval_post.dto.EvaluationReportDto;
 import com.example.rag.retrieval_post.dto.GroundedAnswerRequest;
 import com.example.rag.retrieval_post.dto.GroundedAnswerResponse;
 import com.example.rag.retrieval_post.dto.RerankRequest;
 import com.example.rag.retrieval_post.dto.RerankResponse;
 import com.example.rag.retrieval_post.dto.StitchResponse;
 import com.example.rag.retrieval_post.dto.StitchRetrieveRequest;
+import com.example.rag.retrieval_post.service.EvaluationHarnessService;
 import com.example.rag.retrieval_post.service.PostRetrievalService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,9 +25,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class PostRetrievalController {
 
     private final PostRetrievalService postRetrievalService;
+    private final EvaluationHarnessService evaluationHarnessService;
 
-    public PostRetrievalController(PostRetrievalService postRetrievalService) {
+    public PostRetrievalController(
+            PostRetrievalService postRetrievalService,
+            EvaluationHarnessService evaluationHarnessService
+    ) {
         this.postRetrievalService = postRetrievalService;
+        this.evaluationHarnessService = evaluationHarnessService;
     }
 
     @PostMapping("/rerank")
@@ -98,5 +105,19 @@ public class PostRetrievalController {
     @PostMapping("/ground")
     public ResponseEntity<GroundedAnswerResponse> groundBlocks(@RequestBody DirectGroundRequest request) {
         return ResponseEntity.ok(postRetrievalService.groundBlocks(request));
+    }
+
+    @PostMapping("/eval/run")
+    public ResponseEntity<EvaluationReportDto> runEvaluation(
+            @RequestParam(value = "topK", required = false) Integer topK
+    ) {
+        return ResponseEntity.ok(evaluationHarnessService.runConfiguredEvaluation(topK));
+    }
+
+    @GetMapping("/eval/run")
+    public ResponseEntity<EvaluationReportDto> runEvaluationGet(
+            @RequestParam(value = "topK", required = false) Integer topK
+    ) {
+        return ResponseEntity.ok(evaluationHarnessService.runConfiguredEvaluation(topK));
     }
 }

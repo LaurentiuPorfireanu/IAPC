@@ -69,7 +69,11 @@ class OllamaLiveThresholdEvalTest {
 
         List<RerankEvaluationService.EvalCase> goldenCases;
         try (InputStream is = new ClassPathResource("eval/golden-set.json").getInputStream()) {
-            goldenCases = mapper.readValue(is, new TypeReference<>() {});
+            goldenCases = mapper.readValue(is, new TypeReference<List<RerankEvaluationService.EvalCase>>() {})
+                    .stream()
+                    .filter(c -> c.expectedDocIds() != null && !c.expectedDocIds().isEmpty())
+                    .limit(6)
+                    .toList();
         }
 
         List<OutOfScopeItem> outOfScopeItems;
