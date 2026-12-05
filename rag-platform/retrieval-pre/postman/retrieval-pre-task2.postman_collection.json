@@ -1,0 +1,197 @@
+{
+  "info": {
+    "name": "EduPulse AI - Retrieval-Pre (Story 3 - Task 2: Query Normalization)",
+    "description": "Demonstrates ordered, precompiled, ReDoS-safe, idempotent query normalization: polite-prefix stripping, trailing question-mark trimming, search integration, and 400 validation errors.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "jwtToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwtToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Normalize Polite Prefix & Multiple Question Marks",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/normalize?query=Hi,%20please%20could%20you%20tell%20me%20the%20audit%20retention%20rules???",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "normalize"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "Hi, please could you tell me the audit retention rules???"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Strips polite prefixes and trailing question marks', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.normalizedQuery).to.eql('the audit retention rules');",
+              "  pm.expect(json.appliedRules).to.include('trim-trailing-question-marks');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Normalize Trailing Polite Suffix & Spaced Question Marks",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/normalize?query=What%20are%20the%20backup%20rules,%20please%20?%20?",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "normalize"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "What are the backup rules, please ? ?"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Strips trailing polite suffix and question marks', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.normalizedQuery).to.eql('What are the backup rules');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Search With Normalized Query & Metadata Filter",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/search?query=Could%20you%20please%20explain%20the%20retention%20policy???&filter=is_latest:eq:true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "Could you please explain the retention policy???"
+            },
+            {
+              "key": "filter",
+              "value": "is_latest:eq:true"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Search preserves originalQuery and uses normalizedQuery', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.originalQuery).to.eql('Could you please explain the retention policy???');",
+              "  pm.expect(json.normalizedQuery).to.eql('the retention policy');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Error Case - Only Polite Filler & Question Marks (400)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/retrieve/pre/normalize?query=Please???",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "retrieve",
+            "pre",
+            "normalize"
+          ],
+          "query": [
+            {
+              "key": "query",
+              "value": "Please???"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
