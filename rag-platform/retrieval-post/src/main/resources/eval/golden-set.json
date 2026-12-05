@@ -1,0 +1,978 @@
+[
+  {
+    "id": "qa-01",
+    "category": "tecar-manual",
+    "query": "What are the absolute contraindications for TECAR therapy?",
+    "answerable": true,
+    "expectedSource": "tecar-device-manual.pdf",
+    "expectedDocIds": ["doc-tecar-01"],
+    "referenceAnswer": "Absolute contraindications include implanted electronic devices such as cardiac pacemakers, pregnancy, active malignancy in the treatment area, and acute thrombophlebitis.",
+    "candidates": [
+      {
+        "id": "chunk-tecar-1",
+        "content": "TECAR therapy operates in capacitive mode for superficial soft tissues and resistive mode for deeper articular structures and tendons.",
+        "metadata": {"doc_id": "doc-tecar-02", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 6, "chunk_index": 1},
+        "vectorScore": 0.91
+      },
+      {
+        "id": "chunk-tecar-2",
+        "content": "Before initiating a TECAR treatment session, inspect the neutral return plate cable for insulation wear and apply conductive cream evenly.",
+        "metadata": {"doc_id": "doc-tecar-03", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 10, "chunk_index": 2},
+        "vectorScore": 0.87
+      },
+      {
+        "id": "chunk-tecar-3",
+        "content": "Routine post-session TECAR electrode maintenance requires wiping stainless-steel tips with a non-abrasive, alcohol-free disinfectant.",
+        "metadata": {"doc_id": "doc-tecar-04", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 15, "chunk_index": 0},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-tecar-4",
+        "content": "Absolute contraindications for TECAR device use include implanted electronic devices such as cardiac pacemakers, pregnancy, active malignancy in the treatment area, and acute thrombophlebitis.",
+        "metadata": {"doc_id": "doc-tecar-01", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 4, "chunk_index": 3},
+        "vectorScore": 0.78
+      },
+      {
+        "id": "chunk-tecar-5",
+        "content": "The device display shows real-time impedance feedback and elapsed session duration in minutes and seconds.",
+        "metadata": {"doc_id": "doc-tecar-05", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 8, "chunk_index": 1},
+        "vectorScore": 0.74
+      }
+    ]
+  },
+  {
+    "id": "qa-02",
+    "category": "tecar-manual",
+    "query": "Which TECAR operating mode should be used for deep joint and tendon pathologies?",
+    "answerable": true,
+    "expectedSource": "tecar-device-manual.pdf",
+    "expectedDocIds": ["doc-tecar-06"],
+    "referenceAnswer": "Resistive mode uses a non-insulated metal electrode and is indicated for deep structures including tendons, ligaments, joint capsules, and bone interfaces.",
+    "candidates": [
+      {
+        "id": "chunk-tecar-11",
+        "content": "TECAR power output can be adjusted in 5% increments depending on patient thermal comfort and skin sensitivity.",
+        "metadata": {"doc_id": "doc-tecar-07", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 9, "chunk_index": 0},
+        "vectorScore": 0.89
+      },
+      {
+        "id": "chunk-tecar-12",
+        "content": "Capacitive electrodes feature an insulated ceramic surface designed to focus energy primarily in high-water-content superficial muscle tissue.",
+        "metadata": {"doc_id": "doc-tecar-08", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 7, "chunk_index": 1},
+        "vectorScore": 0.86
+      },
+      {
+        "id": "chunk-tecar-13",
+        "content": "Never leave a stationary electrode on one spot during thermal mode to prevent localized skin burns.",
+        "metadata": {"doc_id": "doc-tecar-09", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 11, "chunk_index": 2},
+        "vectorScore": 0.82
+      },
+      {
+        "id": "chunk-tecar-14",
+        "content": "Resistive mode uses a non-insulated metal electrode and is indicated for low-water-content, high-resistance deep structures including tendons, ligaments, joint capsules, and bone interfaces.",
+        "metadata": {"doc_id": "doc-tecar-06", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 7, "chunk_index": 3},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-tecar-15",
+        "content": "Annual preventive calibration of the radiofrequency generator must be documented in the clinic equipment logbook.",
+        "metadata": {"doc_id": "doc-tecar-10", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 18, "chunk_index": 0},
+        "vectorScore": 0.71
+      }
+    ]
+  },
+  {
+    "id": "qa-03",
+    "category": "acl-protocol",
+    "query": "What are the range-of-motion goals during Phase 1 of post-operative ACL reconstruction recovery?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-01"],
+    "referenceAnswer": "Phase 1 (weeks 0 to 2) range-of-motion goals are full passive knee extension (0 degrees) and active-assisted flexion to at least 90 degrees.",
+    "candidates": [
+      {
+        "id": "chunk-acl-1",
+        "content": "Phase 3 ACL rehabilitation introduces controlled straight-line jogging once quadriceps strength symmetry exceeds 70%.",
+        "metadata": {"doc_id": "doc-acl-03", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 9, "chunk_index": 1},
+        "vectorScore": 0.90
+      },
+      {
+        "id": "chunk-acl-2",
+        "content": "ACL surgical graft selection, such as hamstring autograft versus bone-patellar tendon-bone graft, is recorded in the operative report.",
+        "metadata": {"doc_id": "doc-acl-02", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 2, "chunk_index": 0},
+        "vectorScore": 0.87
+      },
+      {
+        "id": "chunk-acl-3",
+        "content": "Patients should apply cryotherapy for 15 to 20 minutes after rehabilitation sessions to control knee effusion.",
+        "metadata": {"doc_id": "doc-acl-04", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 5, "chunk_index": 2},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-acl-4",
+        "content": "During Phase 1 (weeks 0 to 2) of post-operative ACL recovery, the primary range-of-motion goals are achieving full passive knee extension (0 degrees) and progressing active-assisted flexion to at least 90 degrees.",
+        "metadata": {"doc_id": "doc-acl-01", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 4, "chunk_index": 3},
+        "vectorScore": 0.78
+      },
+      {
+        "id": "chunk-acl-5",
+        "content": "Return-to-sport testing includes single-leg hop symmetry assessments and psychological readiness questionnaires.",
+        "metadata": {"doc_id": "doc-acl-05", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 14, "chunk_index": 0},
+        "vectorScore": 0.73
+      }
+    ]
+  },
+  {
+    "id": "qa-04",
+    "category": "acl-protocol",
+    "query": "What criteria must a patient meet before returning to pivoting sports after ACL reconstruction?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-06"],
+    "referenceAnswer": "Clearance requires at least 9 months post-surgery, limb symmetry index of at least 90% on strength and hop tests, full pain-free ROM, and surgeon approval.",
+    "candidates": [
+      {
+        "id": "chunk-acl-11",
+        "content": "Early post-operative ACL management prioritizes swelling reduction, patellar mobilization, and quadriceps setting exercises.",
+        "metadata": {"doc_id": "doc-acl-07", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 3, "chunk_index": 1},
+        "vectorScore": 0.89
+      },
+      {
+        "id": "chunk-acl-12",
+        "content": "Stationary cycling with low resistance is typically initiated between weeks 4 and 6 once knee flexion reaches 110 degrees.",
+        "metadata": {"doc_id": "doc-acl-08", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 7, "chunk_index": 2},
+        "vectorScore": 0.85
+      },
+      {
+        "id": "chunk-acl-13",
+        "content": "Balance board and proprioceptive drills help restore neuromuscular control during intermediate ACL recovery.",
+        "metadata": {"doc_id": "doc-acl-09", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 10, "chunk_index": 0},
+        "vectorScore": 0.81
+      },
+      {
+        "id": "chunk-acl-14",
+        "content": "Clearance for unrestricted pivoting sports after ACL reconstruction requires at least 9 months post-surgery, limb symmetry index of at least 90% on quadriceps/hamstring strength and hop tests, full pain-free ROM, and surgeon approval.",
+        "metadata": {"doc_id": "doc-acl-06", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 15, "chunk_index": 4},
+        "vectorScore": 0.76
+      },
+      {
+        "id": "chunk-acl-15",
+        "content": "Crutches may be weaned once the patient demonstrates a normalized gait pattern without a limp or extensor lag.",
+        "metadata": {"doc_id": "doc-acl-10", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 6, "chunk_index": 1},
+        "vectorScore": 0.72
+      }
+    ]
+  },
+  {
+    "id": "qa-05",
+    "category": "moh-regulations",
+    "query": "How long must outpatient rehabilitation clinics retain patient medical records under Ministry of Health regulations?",
+    "answerable": true,
+    "expectedSource": "moh-rehab-regulations.pdf",
+    "expectedDocIds": ["doc-moh-01"],
+    "referenceAnswer": "Outpatient medical rehabilitation records and signed consent forms must be retained securely for a minimum of 10 years from the last patient encounter.",
+    "candidates": [
+      {
+        "id": "chunk-moh-1",
+        "content": "Ministry of Health clinic inspection teams verify treatment room ventilation, handwashing stations, and surface disinfection logs.",
+        "metadata": {"doc_id": "doc-moh-02", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 5, "chunk_index": 0},
+        "vectorScore": 0.88
+      },
+      {
+        "id": "chunk-moh-2",
+        "content": "Outpatient rehabilitation clinics must display their valid Ministry of Health operating authorization in the patient reception area.",
+        "metadata": {"doc_id": "doc-moh-03", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 2, "chunk_index": 1},
+        "vectorScore": 0.85
+      },
+      {
+        "id": "chunk-moh-3",
+        "content": "Physical therapists must hold an active national practice license and complete annual continuing medical education credits.",
+        "metadata": {"doc_id": "doc-moh-04", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 8, "chunk_index": 2},
+        "vectorScore": 0.80
+      },
+      {
+        "id": "chunk-moh-4",
+        "content": "Under Ministry of Health Order on clinical archiving, outpatient medical rehabilitation records and signed consent forms must be retained securely for a minimum of 10 years from the last patient encounter.",
+        "metadata": {"doc_id": "doc-moh-01", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 12, "chunk_index": 3},
+        "vectorScore": 0.76
+      },
+      {
+        "id": "chunk-moh-5",
+        "content": "Medical waste containers must be color-coded and collected by a licensed hazardous waste contractor.",
+        "metadata": {"doc_id": "doc-moh-05", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 14, "chunk_index": 0},
+        "vectorScore": 0.70
+      }
+    ]
+  },
+  {
+    "id": "qa-06",
+    "category": "moh-regulations",
+    "query": "When is written informed consent mandatory before physiotherapy procedures according to Ministry of Health regulations?",
+    "answerable": true,
+    "expectedSource": "moh-rehab-regulations.pdf",
+    "expectedDocIds": ["doc-moh-06"],
+    "referenceAnswer": "Signed written informed consent is required prior to initiating any rehabilitation treatment plan, electrotherapy or thermal device procedure, or invasive technique.",
+    "candidates": [
+      {
+        "id": "chunk-moh-11",
+        "content": "Patient privacy rules under Ministry of Health standards restrict access to electronic health records to authorized clinical staff.",
+        "metadata": {"doc_id": "doc-moh-07", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 11, "chunk_index": 0},
+        "vectorScore": 0.89
+      },
+      {
+        "id": "chunk-moh-12",
+        "content": "Clinics must maintain an incident register documenting any adverse patient events during electrotherapy or manual therapy.",
+        "metadata": {"doc_id": "doc-moh-08", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 13, "chunk_index": 1},
+        "vectorScore": 0.84
+      },
+      {
+        "id": "chunk-moh-13",
+        "content": "Initial rehabilitation assessments must be performed by a licensed physician specialist in physical and rehabilitation medicine.",
+        "metadata": {"doc_id": "doc-moh-09", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 4, "chunk_index": 2},
+        "vectorScore": 0.81
+      },
+      {
+        "id": "chunk-moh-14",
+        "content": "Ministry of Health regulations require signed written informed consent prior to initiating any rehabilitation treatment plan, electrotherapy or thermal device procedure, or invasive technique, detailing expected benefits, risks, and alternatives.",
+        "metadata": {"doc_id": "doc-moh-06", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 9, "chunk_index": 3},
+        "vectorScore": 0.75
+      },
+      {
+        "id": "chunk-moh-15",
+        "content": "Treatment tables and reusable straps must be disinfected between every patient appointment.",
+        "metadata": {"doc_id": "doc-moh-10", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 6, "chunk_index": 1},
+        "vectorScore": 0.69
+      }
+    ]
+  },
+  {
+    "id": "qa-07",
+    "category": "acl-protocol",
+    "query": "When can a post-operative ACL patient begin stationary cycling with low resistance?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-08"],
+    "referenceAnswer": "Stationary cycling with low resistance is initiated between weeks 4 and 6 once knee flexion reaches 110 degrees.",
+    "candidates": [
+      {
+        "id": "chunk-acl-21",
+        "content": "Early post-operative ACL management emphasizes elevation and compression to minimize joint effusion.",
+        "metadata": {"doc_id": "doc-acl-07", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 3, "chunk_index": 0},
+        "vectorScore": 0.88
+      },
+      {
+        "id": "chunk-acl-22",
+        "content": "ACL rehabilitation progress notes must log pain scores on a 0 to 10 visual analog scale at each visit.",
+        "metadata": {"doc_id": "doc-acl-11", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 2, "chunk_index": 2},
+        "vectorScore": 0.84
+      },
+      {
+        "id": "chunk-acl-23",
+        "content": "Stationary cycling with low resistance is typically initiated between weeks 4 and 6 after ACL surgery once knee flexion reaches 110 degrees.",
+        "metadata": {"doc_id": "doc-acl-08", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 7, "chunk_index": 2},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-acl-24",
+        "content": "Isometric hamstring sets may be introduced cautiously when graft harvest site pain permits.",
+        "metadata": {"doc_id": "doc-acl-12", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 5, "chunk_index": 1},
+        "vectorScore": 0.72
+      }
+    ]
+  },
+  {
+    "id": "qa-08",
+    "category": "acl-protocol",
+    "query": "When is controlled straight-line jogging permitted during Phase 3 ACL rehabilitation?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-03"],
+    "referenceAnswer": "Controlled straight-line jogging is introduced in Phase 3 once quadriceps strength symmetry exceeds 70%.",
+    "candidates": [
+      {
+        "id": "chunk-acl-31",
+        "content": "Phase 1 ACL patients use a hinged knee brace locked in extension during ambulation if quadriceps control is weak.",
+        "metadata": {"doc_id": "doc-acl-13", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 4, "chunk_index": 1},
+        "vectorScore": 0.89
+      },
+      {
+        "id": "chunk-acl-32",
+        "content": "Double-leg mini-squats from 0 to 45 degrees are introduced during Phase 2 strengthening.",
+        "metadata": {"doc_id": "doc-acl-14", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 6, "chunk_index": 3},
+        "vectorScore": 0.84
+      },
+      {
+        "id": "chunk-acl-33",
+        "content": "Phase 3 ACL rehabilitation introduces controlled straight-line jogging once quadriceps strength symmetry exceeds 70% and the knee is free of effusion.",
+        "metadata": {"doc_id": "doc-acl-03", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 9, "chunk_index": 1},
+        "vectorScore": 0.78
+      },
+      {
+        "id": "chunk-acl-34",
+        "content": "Home exercise compliance is reviewed weekly by the supervising physiotherapist.",
+        "metadata": {"doc_id": "doc-acl-15", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 11, "chunk_index": 0},
+        "vectorScore": 0.71
+      }
+    ]
+  },
+  {
+    "id": "qa-09",
+    "category": "acl-protocol",
+    "query": "How long should cryotherapy be applied after ACL rehabilitation sessions?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-04"],
+    "referenceAnswer": "Cryotherapy should be applied for 15 to 20 minutes after rehabilitation sessions to control knee effusion.",
+    "candidates": [
+      {
+        "id": "chunk-acl-41",
+        "content": "Elastic compression wraps help reduce distal lower-limb edema during the first two weeks.",
+        "metadata": {"doc_id": "doc-acl-16", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 4, "chunk_index": 0},
+        "vectorScore": 0.87
+      },
+      {
+        "id": "chunk-acl-42",
+        "content": "Incision dressings must remain clean and dry until surgical staples or sutures are removed.",
+        "metadata": {"doc_id": "doc-acl-17", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 3, "chunk_index": 2},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-acl-43",
+        "content": "Patients should apply cryotherapy for 15 to 20 minutes after ACL rehabilitation sessions with a protective barrier to control knee effusion.",
+        "metadata": {"doc_id": "doc-acl-04", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 5, "chunk_index": 2},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-acl-44",
+        "content": "Ankle pump exercises are encouraged hourly to promote venous return after surgery.",
+        "metadata": {"doc_id": "doc-acl-18", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 3, "chunk_index": 3},
+        "vectorScore": 0.72
+      }
+    ]
+  },
+  {
+    "id": "qa-10",
+    "category": "acl-protocol",
+    "query": "What gait criteria allow weaning off crutches after ACL reconstruction?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-10"],
+    "referenceAnswer": "Crutches may be weaned once the patient demonstrates a normalized gait pattern without a limp or extensor lag.",
+    "candidates": [
+      {
+        "id": "chunk-acl-51",
+        "content": "Patients receive crutch fitting instructions prior to hospital discharge following knee arthroscopy.",
+        "metadata": {"doc_id": "doc-acl-19", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 2, "chunk_index": 3},
+        "vectorScore": 0.88
+      },
+      {
+        "id": "chunk-acl-52",
+        "content": "Weight-bearing precautions are modified when concomitant meniscal root repair is performed.",
+        "metadata": {"doc_id": "doc-acl-20", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 6, "chunk_index": 0},
+        "vectorScore": 0.84
+      },
+      {
+        "id": "chunk-acl-53",
+        "content": "Crutches may be weaned after ACL reconstruction once the patient demonstrates a normalized gait pattern without a limp or quadriceps extensor lag.",
+        "metadata": {"doc_id": "doc-acl-10", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 6, "chunk_index": 1},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-acl-54",
+        "content": "Stair descent training begins only after eccentric quadriceps control is confirmed.",
+        "metadata": {"doc_id": "doc-acl-21", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 8, "chunk_index": 2},
+        "vectorScore": 0.71
+      }
+    ]
+  },
+  {
+    "id": "qa-11",
+    "category": "acl-protocol",
+    "query": "What red-flag symptoms require urgent physician evaluation for possible DVT after knee surgery?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-22"],
+    "referenceAnswer": "Urgent physician evaluation is required for acute calf pain, unilateral calf swelling, erythema, warmth, or sudden shortness of breath.",
+    "candidates": [
+      {
+        "id": "chunk-acl-61",
+        "content": "Mild joint stiffness in the morning is common during the first month of ACL rehabilitation.",
+        "metadata": {"doc_id": "doc-acl-23", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 5, "chunk_index": 0},
+        "vectorScore": 0.86
+      },
+      {
+        "id": "chunk-acl-62",
+        "content": "Therapists record knee girth measurements 5 cm above the patellar border at weekly evaluations.",
+        "metadata": {"doc_id": "doc-acl-24", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 4, "chunk_index": 2},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-acl-63",
+        "content": "Red-flag symptoms requiring urgent physician evaluation for possible deep vein thrombosis (DVT) after knee surgery include acute calf pain, unilateral calf swelling, erythema, warmth, or sudden shortness of breath.",
+        "metadata": {"doc_id": "doc-acl-22", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 3, "chunk_index": 4},
+        "vectorScore": 0.78
+      },
+      {
+        "id": "chunk-acl-64",
+        "content": "Patients should wear supportive athletic footwear during all standing rehabilitation exercises.",
+        "metadata": {"doc_id": "doc-acl-25", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 8, "chunk_index": 0},
+        "vectorScore": 0.70
+      }
+    ]
+  },
+  {
+    "id": "qa-12",
+    "category": "acl-protocol",
+    "query": "What flexion restriction applies during the first 4 weeks when ACL surgery includes a meniscal repair?",
+    "answerable": true,
+    "expectedSource": "acl-postop-protocol.pdf",
+    "expectedDocIds": ["doc-acl-26"],
+    "referenceAnswer": "When concomitant meniscal repair is performed, knee flexion is typically limited to 90 degrees during the first 4 weeks.",
+    "candidates": [
+      {
+        "id": "chunk-acl-71",
+        "content": "Isolated ACL reconstruction without meniscal pathology allows immediate weight-bearing as tolerated.",
+        "metadata": {"doc_id": "doc-acl-27", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 4, "chunk_index": 1},
+        "vectorScore": 0.88
+      },
+      {
+        "id": "chunk-acl-72",
+        "content": "Patellar tendon mobilization is performed daily to prevent arthrofibrosis and anterior knee pain.",
+        "metadata": {"doc_id": "doc-acl-28", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 5, "chunk_index": 3},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-acl-73",
+        "content": "When ACL reconstruction includes a concomitant meniscal repair, knee flexion is restricted to a maximum of 90 degrees during the first 4 weeks to protect meniscal sutures.",
+        "metadata": {"doc_id": "doc-acl-26", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 6, "chunk_index": 2},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-acl-74",
+        "content": "Orthopedic follow-up visits are scheduled at weeks 2, 6, 12, and 24 post-operatively.",
+        "metadata": {"doc_id": "doc-acl-29", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 2, "chunk_index": 4},
+        "vectorScore": 0.71
+      }
+    ]
+  },
+  {
+    "id": "qa-13",
+    "category": "tecar-manual",
+    "query": "How should stainless-steel TECAR electrodes be disinfected after each treatment session?",
+    "answerable": true,
+    "expectedSource": "tecar-device-manual.pdf",
+    "expectedDocIds": ["doc-tecar-04"],
+    "referenceAnswer": "Wipe stainless-steel TECAR electrode tips with a non-abrasive, alcohol-free disinfectant after each session.",
+    "candidates": [
+      {
+        "id": "chunk-tecar-21",
+        "content": "Store TECAR handpieces on the side holster when the generator is powered off.",
+        "metadata": {"doc_id": "doc-tecar-11", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 14, "chunk_index": 1},
+        "vectorScore": 0.87
+      },
+      {
+        "id": "chunk-tecar-22",
+        "content": "Excessive conductive cream buildup around cable connectors may trigger impedance alerts.",
+        "metadata": {"doc_id": "doc-tecar-12", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 13, "chunk_index": 2},
+        "vectorScore": 0.84
+      },
+      {
+        "id": "chunk-tecar-23",
+        "content": "Routine post-session TECAR electrode maintenance requires wiping stainless-steel tips thoroughly with a non-abrasive, alcohol-free medical disinfectant and drying before storage.",
+        "metadata": {"doc_id": "doc-tecar-04", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 15, "chunk_index": 0},
+        "vectorScore": 0.78
+      },
+      {
+        "id": "chunk-tecar-24",
+        "content": "The TECAR console operates on 220-240V AC power with an internal thermal cutoff fuse.",
+        "metadata": {"doc_id": "doc-tecar-13", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 3, "chunk_index": 1},
+        "vectorScore": 0.71
+      }
+    ]
+  },
+  {
+    "id": "qa-14",
+    "category": "tecar-manual",
+    "query": "How can localized skin burns be prevented during thermal TECAR therapy?",
+    "answerable": true,
+    "expectedSource": "tecar-device-manual.pdf",
+    "expectedDocIds": ["doc-tecar-09"],
+    "referenceAnswer": "Never leave a stationary electrode on one spot during thermal mode, maintain continuous circular movement, and ensure even conductive cream coverage.",
+    "candidates": [
+      {
+        "id": "chunk-tecar-31",
+        "content": "Athermal TECAR settings are preferred in acute inflammatory stages within 48 hours of injury.",
+        "metadata": {"doc_id": "doc-tecar-14", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 9, "chunk_index": 2},
+        "vectorScore": 0.88
+      },
+      {
+        "id": "chunk-tecar-32",
+        "content": "The capacitive handpiece includes interchangeable 30 mm, 50 mm, and 70 mm heads.",
+        "metadata": {"doc_id": "doc-tecar-15", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 6, "chunk_index": 3},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-tecar-33",
+        "content": "To prevent localized skin burns during thermal TECAR mode, never leave the active electrode stationary on one spot, keep continuous smooth motion, and verify even conductive cream contact.",
+        "metadata": {"doc_id": "doc-tecar-09", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 11, "chunk_index": 2},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-tecar-34",
+        "content": "Treatment presets can be saved by body region in the clinician profile menu.",
+        "metadata": {"doc_id": "doc-tecar-16", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 12, "chunk_index": 0},
+        "vectorScore": 0.70
+      }
+    ]
+  },
+  {
+    "id": "qa-15",
+    "category": "tecar-manual",
+    "query": "How frequently must the TECAR radiofrequency generator undergo preventive calibration?",
+    "answerable": true,
+    "expectedSource": "tecar-device-manual.pdf",
+    "expectedDocIds": ["doc-tecar-10"],
+    "referenceAnswer": "Annual preventive calibration of the radiofrequency generator is required and must be documented in the clinic equipment logbook.",
+    "candidates": [
+      {
+        "id": "chunk-tecar-41",
+        "content": "Visual inspection of power cords and handpiece cables is performed before daily clinic opening.",
+        "metadata": {"doc_id": "doc-tecar-17", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 17, "chunk_index": 1},
+        "vectorScore": 0.87
+      },
+      {
+        "id": "chunk-tecar-42",
+        "content": "Error code E04 indicates poor neutral return plate contact and pauses radiofrequency output.",
+        "metadata": {"doc_id": "doc-tecar-18", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 16, "chunk_index": 2},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-tecar-43",
+        "content": "Annual preventive calibration of the TECAR radiofrequency generator must be performed by authorized service engineers and documented in the clinic equipment logbook.",
+        "metadata": {"doc_id": "doc-tecar-10", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 18, "chunk_index": 0},
+        "vectorScore": 0.76
+      },
+      {
+        "id": "chunk-tecar-44",
+        "content": "Replacement return plates are ordered using catalog reference RP-200.",
+        "metadata": {"doc_id": "doc-tecar-19", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 19, "chunk_index": 0},
+        "vectorScore": 0.69
+      }
+    ]
+  },
+  {
+    "id": "qa-16",
+    "category": "tecar-manual",
+    "query": "What step size is used when adjusting TECAR power output?",
+    "answerable": true,
+    "expectedSource": "tecar-device-manual.pdf",
+    "expectedDocIds": ["doc-tecar-07"],
+    "referenceAnswer": "TECAR power output is adjusted in 5% increments based on patient thermal comfort and skin sensitivity.",
+    "candidates": [
+      {
+        "id": "chunk-tecar-51",
+        "content": "Session duration for focal tendinopathies typically ranges between 10 and 15 minutes.",
+        "metadata": {"doc_id": "doc-tecar-20", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 10, "chunk_index": 0},
+        "vectorScore": 0.86
+      },
+      {
+        "id": "chunk-tecar-52",
+        "content": "Clinicians should ask patients for verbal thermal feedback every two minutes during treatment.",
+        "metadata": {"doc_id": "doc-tecar-21", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 11, "chunk_index": 0},
+        "vectorScore": 0.82
+      },
+      {
+        "id": "chunk-tecar-53",
+        "content": "TECAR power output can be adjusted in 5% increments depending on patient thermal comfort and skin sensitivity.",
+        "metadata": {"doc_id": "doc-tecar-07", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 9, "chunk_index": 0},
+        "vectorScore": 0.76
+      },
+      {
+        "id": "chunk-tecar-54",
+        "content": "The touchscreen brightness can be dimmed in system preferences.",
+        "metadata": {"doc_id": "doc-tecar-22", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 8, "chunk_index": 3},
+        "vectorScore": 0.68
+      }
+    ]
+  },
+  {
+    "id": "qa-17",
+    "category": "tecar-manual",
+    "query": "What does error code E04 mean on the TECAR console?",
+    "answerable": true,
+    "expectedSource": "tecar-device-manual.pdf",
+    "expectedDocIds": ["doc-tecar-18"],
+    "referenceAnswer": "Error code E04 indicates poor neutral return plate contact and automatically pauses radiofrequency output.",
+    "candidates": [
+      {
+        "id": "chunk-tecar-61",
+        "content": "Error code E01 indicates an internal fan obstruction and requires checking rear air vents.",
+        "metadata": {"doc_id": "doc-tecar-23", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 16, "chunk_index": 0},
+        "vectorScore": 0.88
+      },
+      {
+        "id": "chunk-tecar-62",
+        "content": "The neutral return plate should be positioned opposite the target anatomical segment.",
+        "metadata": {"doc_id": "doc-tecar-24", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 10, "chunk_index": 1},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-tecar-63",
+        "content": "Error code E04 on the TECAR console indicates poor neutral return plate contact and automatically pauses radiofrequency output until contact is restored.",
+        "metadata": {"doc_id": "doc-tecar-18", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 16, "chunk_index": 2},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-tecar-64",
+        "content": "Firmware version details are displayed on the startup diagnostic screen.",
+        "metadata": {"doc_id": "doc-tecar-25", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 17, "chunk_index": 0},
+        "vectorScore": 0.69
+      }
+    ]
+  },
+  {
+    "id": "qa-18",
+    "category": "moh-regulations",
+    "query": "Where must an outpatient rehabilitation clinic display its Ministry of Health operating authorization?",
+    "answerable": true,
+    "expectedSource": "moh-rehab-regulations.pdf",
+    "expectedDocIds": ["doc-moh-03"],
+    "referenceAnswer": "The valid Ministry of Health operating authorization must be displayed in the patient reception area.",
+    "candidates": [
+      {
+        "id": "chunk-moh-21",
+        "content": "Operating authorizations are renewed following scheduled Ministry of Health sanitary inspections.",
+        "metadata": {"doc_id": "doc-moh-11", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 3, "chunk_index": 0},
+        "vectorScore": 0.88
+      },
+      {
+        "id": "chunk-moh-22",
+        "content": "Clinic signage must list operating hours and emergency contact numbers.",
+        "metadata": {"doc_id": "doc-moh-12", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 2, "chunk_index": 0},
+        "vectorScore": 0.84
+      },
+      {
+        "id": "chunk-moh-23",
+        "content": "Outpatient rehabilitation clinics must display their valid Ministry of Health operating authorization visibly in the patient reception area.",
+        "metadata": {"doc_id": "doc-moh-03", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 2, "chunk_index": 1},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-moh-24",
+        "content": "Staff rosters are archived monthly in the clinic administration binder.",
+        "metadata": {"doc_id": "doc-moh-13", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 7, "chunk_index": 1},
+        "vectorScore": 0.70
+      }
+    ]
+  },
+  {
+    "id": "qa-19",
+    "category": "moh-regulations",
+    "query": "Who is legally required to perform the initial rehabilitation medical assessment under Ministry of Health regulations?",
+    "answerable": true,
+    "expectedSource": "moh-rehab-regulations.pdf",
+    "expectedDocIds": ["doc-moh-09"],
+    "referenceAnswer": "Initial rehabilitation assessments must be performed by a licensed physician specialist in physical and rehabilitation medicine.",
+    "candidates": [
+      {
+        "id": "chunk-moh-31",
+        "content": "Physical therapists execute prescribed kinesiotherapy and electrotherapy sessions according to the treatment plan.",
+        "metadata": {"doc_id": "doc-moh-14", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 8, "chunk_index": 0},
+        "vectorScore": 0.87
+      },
+      {
+        "id": "chunk-moh-32",
+        "content": "Patient intake forms capture allergies, prior surgeries, and current medications at reception.",
+        "metadata": {"doc_id": "doc-moh-15", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 4, "chunk_index": 0},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-moh-33",
+        "content": "Initial rehabilitation medical assessments must be performed by a licensed physician specialist in physical and rehabilitation medicine who establishes the therapeutic plan.",
+        "metadata": {"doc_id": "doc-moh-09", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 4, "chunk_index": 2},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-moh-34",
+        "content": "Waiting rooms must provide wheelchair-accessible seating spaces.",
+        "metadata": {"doc_id": "doc-moh-16", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 5, "chunk_index": 2},
+        "vectorScore": 0.69
+      }
+    ]
+  },
+  {
+    "id": "qa-20",
+    "category": "moh-regulations",
+    "query": "How often must treatment tables and reusable straps be disinfected according to clinic hygiene standards?",
+    "answerable": true,
+    "expectedSource": "moh-rehab-regulations.pdf",
+    "expectedDocIds": ["doc-moh-10"],
+    "referenceAnswer": "Treatment tables and reusable straps must be disinfected between every patient appointment.",
+    "candidates": [
+      {
+        "id": "chunk-moh-41",
+        "content": "Floor mopping with approved hospital-grade disinfectant is performed at the end of every clinical shift.",
+        "metadata": {"doc_id": "doc-moh-17", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 6, "chunk_index": 0},
+        "vectorScore": 0.87
+      },
+      {
+        "id": "chunk-moh-42",
+        "content": "Disinfectant dilution certificates must be kept on file for sanitary inspection audits.",
+        "metadata": {"doc_id": "doc-moh-18", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 6, "chunk_index": 3},
+        "vectorScore": 0.83
+      },
+      {
+        "id": "chunk-moh-43",
+        "content": "Treatment tables, bolsters, and reusable positioning straps must be disinfected between every patient appointment using approved surface disinfectants.",
+        "metadata": {"doc_id": "doc-moh-10", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 6, "chunk_index": 1},
+        "vectorScore": 0.76
+      },
+      {
+        "id": "chunk-moh-44",
+        "content": "Disposable paper rolls are replaced after each individual therapy session.",
+        "metadata": {"doc_id": "doc-moh-19", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 6, "chunk_index": 2},
+        "vectorScore": 0.71
+      }
+    ]
+  },
+  {
+    "id": "qa-21",
+    "category": "moh-regulations",
+    "query": "How must clinics document adverse patient events occurring during electrotherapy or manual therapy?",
+    "answerable": true,
+    "expectedSource": "moh-rehab-regulations.pdf",
+    "expectedDocIds": ["doc-moh-08"],
+    "referenceAnswer": "Clinics must maintain an incident register documenting all adverse patient events during electrotherapy or manual therapy.",
+    "candidates": [
+      {
+        "id": "chunk-moh-51",
+        "content": "Emergency first-aid kits must be checked monthly for expired consumables.",
+        "metadata": {"doc_id": "doc-moh-20", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 13, "chunk_index": 0},
+        "vectorScore": 0.86
+      },
+      {
+        "id": "chunk-moh-52",
+        "content": "Patient satisfaction surveys are collected anonymously on a quarterly basis.",
+        "metadata": {"doc_id": "doc-moh-21", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 10, "chunk_index": 2},
+        "vectorScore": 0.81
+      },
+      {
+        "id": "chunk-moh-53",
+        "content": "Clinics must maintain a formal incident register documenting any adverse patient events occurring during electrotherapy or manual therapy, along with corrective actions taken.",
+        "metadata": {"doc_id": "doc-moh-08", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 13, "chunk_index": 1},
+        "vectorScore": 0.77
+      },
+      {
+        "id": "chunk-moh-54",
+        "content": "All clinical staff complete annual cardiopulmonary resuscitation refresher courses.",
+        "metadata": {"doc_id": "doc-moh-22", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 8, "chunk_index": 3},
+        "vectorScore": 0.70
+      }
+    ]
+  },
+  {
+    "id": "qa-22",
+    "category": "moh-regulations",
+    "query": "How must medical waste be handled in outpatient rehabilitation clinics under Ministry of Health regulations?",
+    "answerable": true,
+    "expectedSource": "moh-rehab-regulations.pdf",
+    "expectedDocIds": ["doc-moh-05"],
+    "referenceAnswer": "Medical waste containers must be color-coded and collected by a licensed hazardous waste contractor.",
+    "candidates": [
+      {
+        "id": "chunk-moh-61",
+        "content": "General office paper recycling bins are separated from clinical treatment rooms.",
+        "metadata": {"doc_id": "doc-moh-23", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 14, "chunk_index": 2},
+        "vectorScore": 0.85
+      },
+      {
+        "id": "chunk-moh-62",
+        "content": "Utility closets for cleaning supplies must remain locked away from patient corridors.",
+        "metadata": {"doc_id": "doc-moh-24", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 5, "chunk_index": 3},
+        "vectorScore": 0.81
+      },
+      {
+        "id": "chunk-moh-63",
+        "content": "Medical waste containers in outpatient rehabilitation clinics must be color-coded, sealed when three-quarters full, and collected by a licensed hazardous waste contractor.",
+        "metadata": {"doc_id": "doc-moh-05", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 14, "chunk_index": 0},
+        "vectorScore": 0.76
+      },
+      {
+        "id": "chunk-moh-64",
+        "content": "Hand sanitizer dispensers must be mounted at the entrance of every therapy room.",
+        "metadata": {"doc_id": "doc-moh-25", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 5, "chunk_index": 1},
+        "vectorScore": 0.70
+      }
+    ]
+  },
+  {
+    "id": "qa-23",
+    "category": "unanswerable",
+    "query": "What is the best recipe for homemade sourdough bread?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-01",
+        "content": "Treatment tables and reusable straps must be disinfected between every patient appointment.",
+        "metadata": {"doc_id": "doc-moh-10", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 6, "chunk_index": 1},
+        "vectorScore": 0.44
+      }
+    ]
+  },
+  {
+    "id": "qa-24",
+    "category": "unanswerable",
+    "query": "How do I replace the timing belt on a 2018 diesel sedan?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-02",
+        "content": "Annual preventive calibration of the radiofrequency generator must be documented in the clinic equipment logbook.",
+        "metadata": {"doc_id": "doc-tecar-10", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 18, "chunk_index": 0},
+        "vectorScore": 0.45
+      }
+    ]
+  },
+  {
+    "id": "qa-25",
+    "category": "unanswerable",
+    "query": "What are the capital gains tax brackets for cryptocurrency trading?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-03",
+        "content": "Outpatient rehabilitation clinics must display their valid Ministry of Health operating authorization in the patient reception area.",
+        "metadata": {"doc_id": "doc-moh-03", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 2, "chunk_index": 1},
+        "vectorScore": 0.47
+      }
+    ]
+  },
+  {
+    "id": "qa-26",
+    "category": "unanswerable",
+    "query": "How many moons orbit Jupiter and which one is the largest?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-04",
+        "content": "The device display shows real-time impedance feedback and elapsed session duration in minutes and seconds.",
+        "metadata": {"doc_id": "doc-tecar-05", "version": "1.0", "source": "tecar-device-manual.pdf", "page": 8, "chunk_index": 1},
+        "vectorScore": 0.36
+      }
+    ]
+  },
+  {
+    "id": "qa-27",
+    "category": "unanswerable",
+    "query": "How do I configure a Kubernetes ingress controller with cert-manager?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-05",
+        "content": "Patient privacy rules under Ministry of Health standards restrict access to electronic health records to authorized clinical staff.",
+        "metadata": {"doc_id": "doc-moh-07", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 11, "chunk_index": 0},
+        "vectorScore": 0.44
+      }
+    ]
+  },
+  {
+    "id": "qa-28",
+    "category": "unanswerable",
+    "query": "What is the offside rule in professional football?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-06",
+        "content": "Return-to-sport testing includes single-leg hop symmetry assessments and psychological readiness questionnaires.",
+        "metadata": {"doc_id": "doc-acl-05", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 14, "chunk_index": 0},
+        "vectorScore": 0.54
+      }
+    ]
+  },
+  {
+    "id": "qa-29",
+    "category": "unanswerable",
+    "query": "When is the best month to prune rose bushes in a temperate climate?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-07",
+        "content": "Patients should apply cryotherapy for 15 to 20 minutes after rehabilitation sessions to control knee effusion.",
+        "metadata": {"doc_id": "doc-acl-04", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 5, "chunk_index": 2},
+        "vectorScore": 0.54
+      }
+    ]
+  },
+  {
+    "id": "qa-30",
+    "category": "unanswerable",
+    "query": "What tourist visa documents are required for visiting Japan?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-08",
+        "content": "Outpatient medical rehabilitation records and signed consent forms must be retained securely for a minimum of 10 years.",
+        "metadata": {"doc_id": "doc-moh-01", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 12, "chunk_index": 3},
+        "vectorScore": 0.50
+      }
+    ]
+  },
+  {
+    "id": "qa-31",
+    "category": "unanswerable",
+    "query": "Who won the Academy Award for Best Picture in 1994?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-09",
+        "content": "Initial rehabilitation assessments must be performed by a licensed physician specialist in physical and rehabilitation medicine.",
+        "metadata": {"doc_id": "doc-moh-09", "version": "2025.1", "source": "moh-rehab-regulations.pdf", "page": 4, "chunk_index": 2},
+        "vectorScore": 0.41
+      }
+    ]
+  },
+  {
+    "id": "qa-32",
+    "category": "unanswerable",
+    "query": "How do you tune a classical guitar to drop D tuning?",
+    "answerable": false,
+    "expectedSource": null,
+    "expectedDocIds": [],
+    "referenceAnswer": "I don't know.",
+    "candidates": [
+      {
+        "id": "chunk-oos-10",
+        "content": "Balance board and proprioceptive drills help restore neuromuscular control during intermediate ACL recovery.",
+        "metadata": {"doc_id": "doc-acl-09", "version": "2.1", "source": "acl-postop-protocol.pdf", "page": 10, "chunk_index": 0},
+        "vectorScore": 0.49
+      }
+    ]
+  }
+]

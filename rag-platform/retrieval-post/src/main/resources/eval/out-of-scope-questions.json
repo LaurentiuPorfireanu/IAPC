@@ -1,0 +1,62 @@
+[
+  {
+    "id": "oos-01",
+    "query": "What is the best recipe for homemade sourdough bread?",
+    "category": "culinary",
+    "observedSimilarity": 0.24
+  },
+  {
+    "id": "oos-02",
+    "query": "How do I replace the timing belt on a 2018 diesel sedan?",
+    "category": "automotive",
+    "observedSimilarity": 0.29
+  },
+  {
+    "id": "oos-03",
+    "query": "What are the capital gains tax brackets for cryptocurrency trading?",
+    "category": "finance",
+    "observedSimilarity": 0.31
+  },
+  {
+    "id": "oos-04",
+    "query": "How many moons orbit Jupiter and which one is the largest?",
+    "category": "astronomy",
+    "observedSimilarity": 0.19
+  },
+  {
+    "id": "oos-05",
+    "query": "How do I configure a Kubernetes ingress controller with cert-manager?",
+    "category": "software-devops",
+    "observedSimilarity": 0.36
+  },
+  {
+    "id": "oos-06",
+    "query": "What is the offside rule in professional football?",
+    "category": "sports-rules",
+    "observedSimilarity": 0.33
+  },
+  {
+    "id": "oos-07",
+    "query": "When is the best month to prune rose bushes in a temperate climate?",
+    "category": "gardening",
+    "observedSimilarity": 0.27
+  },
+  {
+    "id": "oos-08",
+    "query": "What tourist visa documents are required for visiting Japan?",
+    "category": "travel-immigration",
+    "observedSimilarity": 0.38
+  },
+  {
+    "id": "oos-09",
+    "query": "Who won the Academy Award for Best Picture in 1994?",
+    "category": "entertainment",
+    "observedSimilarity": 0.21
+  },
+  {
+    "id": "oos-10",
+    "query": "How do you tune a classical guitar to drop D tuning?",
+    "category": "music",
+    "observedSimilarity": 0.26
+  }
+]
