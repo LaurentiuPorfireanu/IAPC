@@ -81,34 +81,34 @@ The `ingest-dynamic` microservice handles dynamic external data ingestion, non-d
 
 #### Implementation Details
 - **Non-Destructive Version Persistence (`VectorVersionRepository` + `InternetIngestionService`):**
-    - **Version Resolution & Duplicate Guard:** Accepts an optional `version` string per `SourceItem` (e.g., `"v1"`, `"v2"`) or auto-increments (`"v" + (countDistinctVersions + 1)`) when omitted. Queries the vector table before persisting to reject duplicate `(doc_id, version)` pairs so existing versions cannot be overwritten.
+    - **Version Resolution & Duplicate Guard:** Accepts an optional `version` string per `SourceItem` (e.g., `"1"`, `"2"`) or auto-increments (`"v" + (countDistinctVersions + 1)`) when omitted. Queries the vector table before persisting to reject duplicate `(doc_id, version)` pairs so existing versions cannot be overwritten.
     - **Archiving Previous Versions:** Within a `@Transactional` boundary, `VectorVersionRepository.markPreviousVersionsNotLatest(docId)` executes a SQL `UPDATE` using PostgreSQL `jsonb_set` on the metadata column to set `is_latest = false` for all active chunks belonging to that `doc_id`. Previous chunks and embeddings remain in the store with their original `valid_from` timestamps preserved.
     - **Active Version Metadata:** Every newly inserted chunk is tagged with `version`, `is_latest: true`, and `valid_from` (ISO-8601 UTC timestamp).
 - **Version-Aware Search (`VersionedSearchService` & `DynamicIngestController`):**
     - Exposes `GET /api/v1/ingest/dynamic/search` accepting `query` (required), `docId` (optional), `version` (optional), and `topK` (optional, default `5`), returning `400 Bad Request` for blank queries or `topK <= 0`.
     - Constructs metadata filter expressions via Spring AI's `FilterExpressionBuilder`:
         - **Default Search (`version` omitted):** Filters by `is_latest == true` (combined with `doc_id == <docId>` when supplied) so queries return only the current active version.
-        - **Explicit Version Search (`version` provided, e.g., `version=v1`):** Filters by `version == <version>` so older versions can be retrieved and audited on demand.
+        - **Explicit Version Search (`version` provided, e.g., `version=1`):** Filters by `version == <version>` so older versions can be retrieved and audited on demand.
 
 #### Endpoints & Payloads
-- **Ingest a Specific Version:** `POST /api/v1/ingest/dynamic/internet` (include an optional `"version": "v1"` field in any source object).
+- **Ingest a Specific Version:** `POST /api/v1/ingest/dynamic/internet` (include an optional `"version": "1"` field in any source object).
 - **Search Latest Version (Default):**
   ```http
   GET /api/v1/ingest/dynamic/search?query=policy+guidelines&docId=sample-handbook&topK=5
   ```
 - **Search a Specific Older Version:**
   ```http
-  GET /api/v1/ingest/dynamic/search?query=policy+guidelines&docId=sample-handbook&version=v1&topK=5
+  GET /api/v1/ingest/dynamic/search?query=policy+guidelines&docId=sample-handbook&version=1&topK=5
   ```
 
 **Response Structure (`VersionedSearchResult`):**
 - Returns `query`, `requestedVersion` (`"latest"` when omitted, or the explicit version requested), `totalHits`, and `hits` (each containing chunk `id`, `content`, and full `metadata`).
 
 #### Automated Tests
-- **`DocumentVersioningTest`:** Simulates an in-memory vector store honoring `Filter.Expression` across two versions (`v1` and `v2`) of the same `doc_id`:
-    - Verifies that ingesting `v2` retains `v1` chunks in the store with `is_latest=false` and their original `valid_from` intact.
-    - Verifies that default search returns only `v2` (`is_latest=true`).
-    - Verifies that explicit search with `version="v1"` returns `v1` (`is_latest=false`).
+- **`DocumentVersioningTest`:** Simulates an in-memory vector store honoring `Filter.Expression` across two versions (`1` and `2`) of the same `doc_id`:
+    - Verifies that ingesting `2` retains `1` chunks in the store with `is_latest=false` and their original `valid_from` intact.
+    - Verifies that default search returns only `2` (`is_latest=true`).
+    - Verifies that explicit search with `version="1"` returns `1` (`is_latest=false`).
     - Verifies failure paths: duplicate `(doc_id, version)` ingestion is rejected without corrupting stored chunks, and blank search queries throw `IllegalArgumentException`.
 
 ---
@@ -118,7 +118,7 @@ The `ingest-dynamic` microservice handles dynamic external data ingestion, non-d
 #### Implementation Details
 - **Scheduled Directory File Watcher (`DirectoryFileWatcherService`):**
     - Polls the configured directory (`app.ingest.automation.watcher.directory`) every 10 seconds (`app.ingest.automation.watcher.poll-interval-ms`, well under the 30-second SLA) using SHA-256 file snapshots across supported extensions (`pdf`, `txt`, `md`, `html`).
-    - Automatically detects **added** files (`FILE_ADDED` -> ingests `v1`), **modified** files (`FILE_MODIFIED` -> archives `v1` as `is_latest=false` and activates `v2`), and **deleted** files (`FILE_DELETED` -> marks existing chunks `is_latest=false` via `VectorVersionRepository.markPreviousVersionsNotLatest(docId)`).
+    - Automatically detects **added** files (`FILE_ADDED` -> ingests `1`), **modified** files (`FILE_MODIFIED` -> archives `1` as `is_latest=false` and activates `2`), and **deleted** files (`FILE_DELETED` -> marks existing chunks `is_latest=false` via `VectorVersionRepository.markPreviousVersionsNotLatest(docId)`).
 - **HMAC-Authenticated Webhook Receiver (`WebhookController` + `HmacSignatureVerifier`):**
     - Exposes `POST /api/v1/ingest/dynamic/webhook` (with alias `POST /api/v1/ingest/webhook`).
     - Verifies the `X-Webhook-Signature` header (`sha256=<hex>`) against the exact raw HTTP request body bytes using `HmacSHA256` and constant-time `MessageDigest.isEqual(...)` with `VENDOR_WEBHOOK_SECRET`.
@@ -140,7 +140,7 @@ The `ingest-dynamic` microservice handles dynamic external data ingestion, non-d
     "sourceUrl": "https://raw.githubusercontent.com/spring-projects/spring-ai/main/README.md",
     "sourceType": "REPO_DOC",
     "docId": "webhook-doc-1",
-    "version": "v1"
+    "version": "1"
   }
   ```
 - **Async Multipart Upload:**
