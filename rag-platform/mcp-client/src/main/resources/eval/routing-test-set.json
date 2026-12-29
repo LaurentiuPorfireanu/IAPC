@@ -1,0 +1,102 @@
+[
+  {
+    "id": "Q01",
+    "query": "What are the contraindications listed in our cardiopulmonary protocol?",
+    "expectedRoute": "RAG_ONLY"
+  },
+  {
+    "id": "Q02",
+    "query": "Summarize section 4 of the internal compliance handbook.",
+    "expectedRoute": "RAG_ONLY"
+  },
+  {
+    "id": "Q03",
+    "query": "Explain the standard assessment criteria from our clinical guideline.",
+    "expectedRoute": "RAG_ONLY"
+  },
+  {
+    "id": "Q04",
+    "query": "What were the steps for intake in version 1 of the archived procedure?",
+    "expectedRoute": "RAG_ONLY"
+  },
+  {
+    "id": "Q05",
+    "query": "According to our policy manual, how should documentation be signed?",
+    "expectedRoute": "RAG_ONLY"
+  },
+  {
+    "id": "Q06",
+    "query": "Give me the definition of early mobilization from the knowledge base.",
+    "expectedRoute": "RAG_ONLY"
+  },
+  {
+    "id": "Q07",
+    "query": "What does our rehabilitation document say about discharge criteria?",
+    "expectedRoute": "RAG_ONLY"
+  },
+  {
+    "id": "Q08",
+    "query": "What are the latest news updates online about respiratory therapy?",
+    "expectedRoute": "EXTERNAL_TOOL"
+  },
+  {
+    "id": "Q09",
+    "query": "How many active cases are currently in the database?",
+    "expectedRoute": "EXTERNAL_TOOL"
+  },
+  {
+    "id": "Q10",
+    "query": "Check my calendar for available appointment slots tomorrow.",
+    "expectedRoute": "EXTERNAL_TOOL"
+  },
+  {
+    "id": "Q11",
+    "query": "Show the total count of records in the sessions table.",
+    "expectedRoute": "EXTERNAL_TOOL"
+  },
+  {
+    "id": "Q12",
+    "query": "What meetings are on the agenda for next week?",
+    "expectedRoute": "EXTERNAL_TOOL"
+  },
+  {
+    "id": "Q13",
+    "query": "Search the web for recent clinical trials published this week.",
+    "expectedRoute": "EXTERNAL_TOOL"
+  },
+  {
+    "id": "Q14",
+    "query": "Calculate the average number of rows per unit in the statistics table.",
+    "expectedRoute": "EXTERNAL_TOOL"
+  },
+  {
+    "id": "Q15",
+    "query": "Compare our internal guideline with the latest news published this week.",
+    "expectedRoute": "BOTH"
+  },
+  {
+    "id": "Q16",
+    "query": "Check tomorrow's appointments against the contraindications in our protocol.",
+    "expectedRoute": "BOTH"
+  },
+  {
+    "id": "Q17",
+    "query": "How many database records violate our compliance policy?",
+    "expectedRoute": "BOTH"
+  },
+  {
+    "id": "Q18",
+    "query": "Verify if our archived procedure is still up to date with recent web articles.",
+    "expectedRoute": "BOTH"
+  },
+  {
+    "id": "Q19",
+    "query": "List next week's schedule and summarize the standard preparation steps for each.",
+    "expectedRoute": "BOTH"
+  },
+  {
+    "id": "Q20",
+    "query": "Get the total active cases from the database and explain our triage criteria.",
+    "expectedRoute": "BOTH"
+  }
+]
